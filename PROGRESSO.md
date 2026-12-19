@@ -16,3 +16,4 @@
 - Bairro atualizado com coberturas de telha e madeira, sacadas, janelas, iluminação de rua e silhueta dos morros. Personagens receberam novos modelos de membros e som de passos.
 - As duas rotas da campanha foram concluídas em Chromium. O teste de física e de protocolo passou com seis casos.
 - Dois clientes Chromium concluíram a corrida e a revanche locais após a mudança do cenário. Também foram verificados queda, desconexão e ajuste dos gráficos em corrida.
+- As malhas estáticas agora agrupam as cores no próprio vértice. Em Baixo, postes, carros e alguns detalhes distantes ficam fora da renderização. Na amostra curta em Chromium/SwiftShader, o salto central foi de 5 para 7 FPS em ultrawide e de 14 para 20 FPS no celular emulado entre o primeiro e o último build da atualização. A comparação com os 9 e 29 FPS da edição anterior ainda mostra regressão em software. Metas em hardware físico seguem sem verificação.

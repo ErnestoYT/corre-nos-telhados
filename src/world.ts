@@ -1,4 +1,5 @@
 import {Engine} from '@babylonjs/core/Engines/engine'
+import {VertexBuffer} from '@babylonjs/core/Buffers/buffer'
 import {Scene} from '@babylonjs/core/scene'
 import {Vector3} from '@babylonjs/core/Maths/math.vector'
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color'
@@ -34,6 +35,7 @@ export class World {
  player:ReturnType<World['avatar']>
  rival:ReturnType<World['avatar']>
  level:TransformNode
+ detail:TransformNode
  marker:TransformNode
  materials=new Map<string,StandardMaterial>()
  qualities=1
@@ -59,6 +61,8 @@ export class World {
   this.shadow.usePercentageCloserFiltering=true
   this.shadow.darkness=.45
   this.level=new TransformNode('Bairro',this.scene)
+  this.detail=new TransformNode('Detalhes da rua',this.scene)
+  this.detail.parent=this.level
   this.marker=new TransformNode('Objetivo',this.scene)
   this.player=this.avatar('#F9BE56','Lia')
   this.rival=this.avatar('#49D8DF','Caio')
@@ -121,6 +125,9 @@ export class World {
  rebuild(roofs:Roof[], route=0){
   this.level.dispose(false,false)
   this.level=new TransformNode('Bairro',this.scene)
+  this.detail=new TransformNode('Detalhes da rua',this.scene)
+  this.detail.parent=this.level
+  this.detail.setEnabled(this.qualities>0)
   this.blockers=[];this.radioLed=undefined
   const maxZ=Math.max(...roofs.map(r=>r.z))
   this.sky(maxZ)
@@ -130,11 +137,11 @@ export class World {
    this.box('Calçada',x-3,-7.93,maxZ/2,1.3,.14,maxZ+75,'#A49686')
    this.box('Calçada',x+3,-7.93,maxZ/2,1.3,.14,maxZ+75,'#A49686')
    for(let z=-12;z<maxZ+18;z+=21){
-    this.box('Poste',x+2.63,-5.45,z,.12,4.9,.12,'#514F52')
-    this.box('Luminária',x+2.23,-3.05,z,.9,.12,.19,'#E6BA76',undefined,true)
+    this.box('Poste',x+2.63,-5.45,z,.12,4.9,.12,'#514F52',this.detail)
+    this.box('Luminária',x+2.23,-3.05,z,.9,.12,.19,'#E6BA76',this.detail,true)
     if(z%2===0)this.tree(x-3.1,-7.9,z+3.1)
-    this.box('Carro estacionado',x-1.5,-7.61,z+6,1.48,.64,2.9,side===1?'#537884':'#AD664D')
-    this.box('Vidro do carro',x-1.5,-7.15,z+6.2,1.28,.39,1.48,'#51576C')
+    this.box('Carro estacionado',x-1.5,-7.61,z+6,1.48,.64,2.9,side===1?'#537884':'#AD664D',this.detail)
+    this.box('Vidro do carro',x-1.5,-7.15,z+6.2,1.28,.39,1.48,'#51576C',this.detail)
    }
   }
   this.box('Asfalto',-10,-7.99,maxZ/2,5,.08,maxZ+70,'#514E58')
@@ -178,8 +185,8 @@ export class World {
      }
     }
    }else{
-    this.box('Casa de escada',r.x+.7,r.y+.37,r.z+.5,2,.8,2.4,palette[(i+2)%palette.length])
-    this.box('Topo da escada',r.x+.7,r.y+.79,r.z+.5,2.2,.16,2.6,shades[(i+2)%shades.length])
+    this.box('Casa de escada',r.x+.7,r.y+.37,r.z+.5,2,.8,2.4,palette[(i+2)%palette.length],this.detail)
+    this.box('Topo da escada',r.x+.7,r.y+.79,r.z+.5,2.2,.16,2.6,shades[(i+2)%shades.length],this.detail)
    }
    if(playable){
     for(const side of [-1,1]){
@@ -195,17 +202,18 @@ export class World {
     for(let row=0;row<(playable?2:1);row++){
      const y=r.y-1.3-row*2.65
      for(let j=0;j<3;j++){
+      const detail=playable&&row===0?undefined:this.detail
       const x=r.x+(j-1)*r.w*.28
       const z=r.z-r.d/2-.017
-      this.box('Moldura',x,y,z,1.15,1.28,.13,'#D2BCA0')
-      this.box('Vidraça',x,y,z-.078,.91,1.03,.04,(i+j+row)%5===0?'#D6A663':'#42546A')
-      this.box('Caixilho',x,y,z-.114,.05,1.03,.026,'#806B61')
-      this.box('Peitoril',x,y-.63,z-.14,1.24,.13,.33,'#D2BCA0')
+      this.box('Moldura',x,y,z,1.15,1.28,.13,'#D2BCA0',detail)
+      this.box('Vidraça',x,y,z-.078,.91,1.03,.04,(i+j+row)%5===0?'#D6A663':'#42546A',detail)
+      this.box('Caixilho',x,y,z-.114,.05,1.03,.026,'#806B61',detail)
+      this.box('Peitoril',x,y-.63,z-.14,1.24,.13,.33,'#D2BCA0',detail)
       if(j===1&&i%3===0){
-       this.box('Sacada',x,y-.79,z-.48,1.78,.17,.93,'#D2BCA0')
-       this.box('Guarda-corpo',x,y-.34,z-.91,1.7,.62,.07,'#5D5C69')
-       this.box('Vaso',x+.45,y-.52,z-.68,.31,.42,.33,'#A65444')
-       this.ball('Folhagem',x+.45,y-.21,z-.68,.54,.47,.5,'#5D8063')
+       this.box('Sacada',x,y-.79,z-.48,1.78,.17,.93,'#D2BCA0',this.detail)
+       this.box('Guarda-corpo',x,y-.34,z-.91,1.7,.62,.07,'#5D5C69',this.detail)
+       this.box('Vaso',x+.45,y-.52,z-.68,.31,.42,.33,'#A65444',this.detail)
+       this.ball('Folhagem',x+.45,y-.21,z-.68,.54,.47,.5,'#5D8063',this.detail)
       }
      }
     }
@@ -213,8 +221,8 @@ export class World {
      const x=r.x+side*(r.w/2+.01)
      for(let j=0;j<2;j++){
       const z=r.z+(j-.5)*r.d*.43
-      this.box('Janela lateral',x,r.y-1.52,z,.08,1.22,1.21,'#4D5B6B')
-      this.box('Peitoril lateral',x+side*.11,r.y-2.2,z,.31,.12,1.32,'#D2BCA0')
+      this.box('Janela lateral',x,r.y-1.52,z,.08,1.22,1.21,'#4D5B6B',this.detail)
+      this.box('Peitoril lateral',x+side*.11,r.y-2.2,z,.31,.12,1.32,'#D2BCA0',this.detail)
      }
     }
    }
@@ -245,16 +253,26 @@ export class World {
   ring.material=this.mat('#6DF1DC',true);ring.isPickable=false
   this.box('Base do checkpoint',0,.025,0,1.7,.045,1.1,'#63D6C9',this.marker,true)
   const groups=new Map<string,Mesh[]>()
+  const painted=this.mat('#FFFFFF')
   for(const mesh of this.level.getChildMeshes()){
    if(!(mesh instanceof Mesh)||mesh.isPickable||!mesh.material)continue
-   const id=mesh.material.id+':'+mesh.receiveShadows
+   const material=mesh.material
+   if(material instanceof StandardMaterial&&!material.diffuseTexture&&!material.emissiveTexture&&material.emissiveColor.equalsFloats(0,0,0)){
+    const {r,g,b}=material.diffuseColor
+    const color=new Float32Array(mesh.getTotalVertices()*4)
+    for(let i=0;i<color.length;i+=4){color[i]=r;color[i+1]=g;color[i+2]=b;color[i+3]=1}
+    mesh.setVerticesData(VertexBuffer.ColorKind,color)
+    mesh.material=painted
+   }
+   const id=mesh.material.id+':'+mesh.receiveShadows+':'+(mesh.parent===this.detail)
    const list=groups.get(id)??[]
    list.push(mesh);groups.set(id,list)
   }
   for(const meshes of groups.values()){
    if(meshes.length<2)continue
+   const parent=meshes[0].parent
    const merged=Mesh.MergeMeshes(meshes,true,true)
-   if(merged){merged.parent=this.level;merged.isPickable=false}
+   if(merged){merged.parent=parent;merged.isPickable=false;merged.receiveShadows=meshes[0].receiveShadows}
   }
   for(const mesh of this.level.getChildMeshes())mesh.freezeWorldMatrix()
  }
@@ -285,9 +303,9 @@ export class World {
   return mesh
  }
  tree(x:number,y:number,z:number){
-  this.box('Tronco',x,y+1.17,z,.25,2.35,.25,'#705348')
-  this.ball('Copa',x,y+2.72,z,2.1,2.5,2.14,'#4F7561')
-  this.ball('Copa',x-.61,y+2.45,z+.34,1.53,1.72,1.65,'#65836A')
+  this.box('Tronco',x,y+1.17,z,.25,2.35,.25,'#705348',this.detail)
+  this.ball('Copa',x,y+2.72,z,2.1,2.5,2.14,'#4F7561',this.detail)
+  this.ball('Copa',x-.61,y+2.45,z+.34,1.53,1.72,1.65,'#65836A',this.detail)
  }
  sky(maxZ:number){
   const sky=CreateSphere('Céu do pôr do sol',{diameter:305,segments:24,sideOrientation:Mesh.BACKSIDE},this.scene)
@@ -373,8 +391,9 @@ export class World {
  }
  setQuality(q:number){
   this.qualities=q
-  const budget=[650_000,2_000_000,4_500_000][q]
-  const density=Math.min(devicePixelRatio||1,q===2?1.5:q===1?1.05:.8,Math.sqrt(budget/Math.max(1,innerWidth*innerHeight)))
+  this.detail.setEnabled(q>0)
+  const budget=[460_000,2_000_000,4_500_000][q]
+  const density=Math.min(devicePixelRatio||1,q===2?1.5:q===1?1.05:.72,Math.sqrt(budget/Math.max(1,innerWidth*innerHeight)))
   this.engine.setHardwareScalingLevel(1/density)
   this.sun.shadowEnabled=q>0
   this.shadow.usePercentageCloserFiltering=q===2
