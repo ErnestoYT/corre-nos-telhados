@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:wght@400;500;600;700;800&display=swap');
 :root{color:#fff6e7;background:#1e303a;font-family:"DM Sans",system-ui,sans-serif;font-weight:600;color-scheme:dark;--gold:#ffc66e;--ink:#16282e;--line:#fff1d12c}
 *{box-sizing:border-box}
 html,body,#app{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none}

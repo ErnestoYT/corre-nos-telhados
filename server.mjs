@@ -88,12 +88,13 @@ io.on('connection',socket=>{
   const now=Date.now()
   if(!room || room.phase!=='race' || now<room.start || !data || data.round!==room.round)return
   const p=room.players.get(socket.id)
-  if(p.time!==null || now-p.last<24)return
+  if(p.time!==null)return
   const {x,y,z,facing}=data
   if(![x,y,z,facing].every(Number.isFinite)||Math.abs(x)>220||Math.abs(z)>220||y>30||y< -18)return
   const track=courses[room.track]
   const [cx,cy,cz]=checkpoint(track,p.gate)
   const reset=data.reset===true && Math.hypot(x-cx,y-cy,z-cz)<0.4
+  if(!reset && now-p.last<24)return
   if(p.pos && !reset && Math.hypot(x-p.pos.x,z-p.pos.z)>2.5+Math.min(2,(now-p.last)/1000)*12)return
   p.last=now;p.pos={x,y,z};room.activity=now
   socket.to(room.code).volatile.emit('opponent',{x,y,z,facing,grounded:data.grounded===true,reset,color:p.color,round:room.round})

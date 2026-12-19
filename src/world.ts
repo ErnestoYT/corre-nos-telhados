@@ -220,7 +220,8 @@ export class World {
  }
  setQuality(q:number){
   this.qualities=q
-  const density=Math.min(devicePixelRatio||1,q===2?1.5:q===1?1.05:.8)
+  const budget=[650_000,2_000_000,4_500_000][q]
+  const density=Math.min(devicePixelRatio||1,q===2?1.5:q===1?1.05:.8,Math.sqrt(budget/Math.max(1,innerWidth*innerHeight)))
   this.engine.setHardwareScalingLevel(1/density)
   this.sun.shadowEnabled=q>0
   this.shadow.usePercentageCloserFiltering=q===2

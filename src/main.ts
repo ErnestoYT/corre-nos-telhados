@@ -1,4 +1,7 @@
 /// <reference types="vite/client" />
+import "@fontsource/barlow-condensed/latin-900.css"
+import "@fontsource/dm-sans/latin-600.css"
+import "@fontsource/dm-sans/latin-800.css"
 import {io} from 'socket.io-client'
 import {World} from './world'
 import {courses, checkpoint, onRoof} from './tracks.mjs'
@@ -39,7 +42,7 @@ try{world=new World(canvas)}catch{
 const socket=io({autoConnect:false,reconnection:true})
 let room:Room|undefined
 let route=0, track:Track=courses[0], mode:Mode='training'
-let p=runner(track.spawn), gate=0, yaw=0, pitch=.43, jump=false, reset=false, active=false, finished=false
+let p=runner(track.spawn), gate=0, yaw=0, pitch=.43, jump=false, active=false, finished=false
 let phase='menu', modal=false, back:()=>void=home
 let started=0, finalTime=0, clockOffset=0, bestPing=Infinity, accumulator=0,lastSend=0
 let remote:Remote|undefined, displayed:Remote|undefined, rivalColor=-1
@@ -270,7 +273,10 @@ function begin(next:Track,newMode:Mode,nextGate:number,start:number){
 function spawn(tell=true){
  p=runner(checkpoint(track,gate));yaw=0;pitch=.43;accumulator=0
  world.follow(p,yaw,pitch,1,true)
- if(tell)reset=true
+ if(tell&&mode==='online'&&room&&liveNow()>=started){
+  socket.emit('motion',{x:p.x,y:p.y,z:p.z,facing:p.facing,grounded:true,round:room.round,reset:true})
+  lastSend=performance.now()
+ }
 }
 function updateTarget(){
  world.target(track.roofs[track.gates[gate]])
@@ -395,7 +401,7 @@ addEventListener('keydown',e=>{
 })
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',()=>{keys.clear();joyX=joyY=0})
-addEventListener('resize',()=>world.engine.resize())
+addEventListener('resize',()=>world.setQuality(quality))
 button('again',()=>{if(!finished)spawn()})
 button('gear',()=>settings(()=>{if(room?.phase==='results')results();else if(active)hide();else home()}))
 let audio:AudioContext|undefined
@@ -446,8 +452,8 @@ world.engine.runRenderLoop(()=>{
     }
    }
    if(mode==='online'&&room&&now-lastSend>42){
-    socket.emit('motion',{x:p.x,y:p.y,z:p.z,facing:p.facing,grounded:p.grounded,round:room.round,reset})
-    lastSend=now;reset=false
+    socket.emit('motion',{x:p.x,y:p.y,z:p.z,facing:p.facing,grounded:p.grounded,round:room.round})
+    lastSend=now
    }
   }
   if(remote&&displayed){
