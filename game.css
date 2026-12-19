@@ -83,3 +83,11 @@ kbd{margin-left:.4rem;font:600 .67rem monospace;border:1px solid currentColor;bo
  main{padding-top:1rem}.top{padding-top:.8rem;padding-bottom:.8rem}
  h1{font-size:clamp(2.25rem,5.5vw,3.6rem)}
 }
+.part.reuse{background:repeating-linear-gradient(-48deg,#fff1 0 3px,transparent 3px 7px),#a8d1a8;color:#173f36;border-color:#236b52}
+.part.reuse.done{background:#67b986}
+#material,#cut-budget,#clock-status,#time-result{font-size:.85rem;line-height:1.35;margin:.64rem 0}
+#cut-budget,#clock-status{font-weight:bold}
+#clock-status{background:#e0dcad;border-radius:.35rem;padding:.42rem}
+#clock-status.near-end{background:#f0ba96}
+#clock[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.phase-group{font-size:.88rem;color:#ffdc95;margin:.75rem 0 .1rem}

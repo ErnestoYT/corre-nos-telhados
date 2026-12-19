@@ -7,16 +7,16 @@
 <header class="top"><div class="brand"><span class="brand-icon" aria-hidden="true">◩</span><div><strong>CORTA-CHAPA</strong><small>Quebra-cabeça de oficina</small></div></div>
 <div class="top-actions"><button id="sound" type="button" aria-pressed="true">Som ligado</button><button id="orders" type="button">Fases</button></div></header>
 <main>
-<section class="intro"><p id="collection"></p><h1 id="title"></h1><p id="goal">Separe as peças amarelas da chapa. Cada peça precisa sair inteira e sem sobra nas bordas.</p></section>
+<section class="intro"><p id="collection"></p><h1 id="title"></h1><p id="goal">Separe as peças amarelas da chapa. Cada peça precisa sair inteira. Nas fases de reuso, guarde também o retalho verde.</p></section>
 <section class="workbench" aria-label="Bancada de corte">
 <div class="workspace">
-<div class="board-tools"><div class="axis" aria-label="Sentido do corte"><button id="vertical" aria-pressed="true" type="button"><span aria-hidden="true">↕</span> Vertical <kbd>V</kbd></button><button id="horizontal" aria-pressed="false" type="button"><span aria-hidden="true">↔</span> Horizontal <kbd>H</kbd></button></div><button id="hint" type="button">Ver dica</button></div>
+<div class="board-tools"><div class="axis" aria-label="Sentido do corte"><button id="vertical" aria-pressed="true" type="button"><span aria-hidden="true">↕</span> Vertical <kbd>V</kbd></button><button id="horizontal" aria-pressed="false" type="button"><span aria-hidden="true">↔</span> Horizontal <kbd>H</kbd></button></div><div class="axis"><button id="clock" aria-pressed="false" type="button">Contra o relógio</button><button id="hint" type="button">Ver dica</button></div></div>
 <div id="board-window"><div id="board" aria-label="Chapa de alumínio"></div></div>
 <p id="message" role="status" aria-live="polite"></p>
 <div class="board-footer"><button id="undo" type="button">↶ Desfazer</button><button id="restart" type="button">Reiniciar</button><span id="guide">Selecione um trecho de metal. Depois, escolha a linha destacada.</span></div>
 </div>
 <aside class="order"><h2>Pedido da oficina</h2><div class="metrics"><div><span>Cortes</span><strong id="cut-count">0</strong></div><div><span>Meta</span><strong id="par">0</strong></div></div>
-<div class="progress"><span id="quantity"></span><div><i id="bar"></i></div></div><ul id="parts"></ul><div id="success" hidden><h3>Pedido pronto</h3><p id="result"></p><button id="next" type="button">Próxima fase →</button></div></aside>
+<p id="clock-status" hidden></p><p id="material"></p><p id="cut-budget"></p><div class="progress"><span id="quantity"></span><div><i id="bar"></i></div></div><ul id="parts"></ul><div id="success" hidden><h3>Pedido pronto</h3><p id="result"></p><p id="time-result" hidden></p><button id="next" type="button">Próxima fase →</button></div></aside>
 </section>
 </main>
 <dialog id="catalog"><form method="dialog"><div class="catalog-top"><div><h2>Fases da oficina</h2><p id="catalog-progress"></p></div><button aria-label="Fechar fases">✕</button></div></form><div id="levels"></div></dialog>
