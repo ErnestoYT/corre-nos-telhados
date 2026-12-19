@@ -30,3 +30,9 @@
 - Novo jogo 2D em `/corta-chapa/`, independente do parkour. Quinze quebra-cabeças de corte, toque, teclado, dica, desfazer, meta ótima por pedido e partidas locais retomáveis.
 - Validados os quinze pedidos com o solucionador e com os botões no Chromium, incluindo toque em viewport de celular, corte inválido, desfazer, fase desbloqueada e retomada depois de recarregar no meio de um pedido.
 - Nenhum pagamento integrado. O projeto está pronto para distribuição estática e offline.
+
+## Oficina de reaproveitamento
+
+- A campanha cresceu para 30 pedidos. Qualquer fase pode ser escolhida pelo catálogo, agrupado por etapa, sem perder recordes anteriores.
+- Quinze novos pedidos pedem que um retalho verde saia inteiro. A bancada separa material para o pedido, para reuso e sobra em unidades de área. A meta de cortes vem do solucionador.
+- Contra o relógio é opcional e guarda o melhor tempo no aparelho. O pedido continua jogável após o tempo acabar. As 30 fases têm solução checada e foram jogadas no Chromium.

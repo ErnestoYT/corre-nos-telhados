@@ -59,7 +59,7 @@ Para reproduzir a verificação do capítulo final e gerar cinco imagens consecu
 
 ## Corta-Chapa
 
-O puzzle 2D independente abre em `/corta-chapa/`. São 15 pedidos de oficina com cortes horizontais e verticais, peças a extrair, dica para o próximo corte, desfazer e meta de cortes. Progresso, recordes e cortes do pedido atual são guardados no navegador. Os arquivos estáticos de `public/corta-chapa/` também podem ser abertos offline a partir de `index.html`.
+O puzzle 2D independente abre em `/corta-chapa/`. São 30 pedidos de oficina com cortes horizontais e verticais, peças a extrair, dica para o próximo corte, desfazer e meta de cortes. Progresso, recordes e cortes do pedido atual são guardados no navegador. Os arquivos estáticos de `public/corta-chapa/` também podem ser abertos offline a partir de `index.html`.
 
 ```sh
 node --test test/corta-chapa.test.mjs

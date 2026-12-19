@@ -41,3 +41,13 @@ test('cortar uma peça do pedido é inválido e a sobra pode ser separada',()=>{
  assert.equal(remaining.w,3)
  assert.equal(solver(level)(board).cost,1)
 })
+
+test('as fases de reaproveitamento reservam um retalho que conta como peça inteira',()=>{
+ assert.equal(levels.length,30)
+ for(const level of levels.slice(15)){
+  const reuse=level.parts.filter(part=>part.reuse)
+  assert.equal(reuse.length,1,level.title)
+  assert.ok(reuse[0].w*reuse[0].h>=8,level.title)
+  assert.ok(solver(level)(initial(level)).cost>=1,level.title)
+ }
+})

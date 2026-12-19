@@ -37,17 +37,20 @@ try{
  assert.equal(await page.locator('#cut-count').innerText(),'1')
  assert.match(await page.locator('#message').innerText(),/retomado/)
  await page.locator('#undo').click()
- for(let index=1;index<15;index++){
+ for(let index=1;index<30;index++){
   await solve(page)
-  if(index<14)await page.locator('#next').click()
+  if(index<29)await page.locator('#next').click()
  }
  await page.locator('#next').click()
- assert.match(await page.locator('#catalog-progress').innerText(),/15 de 15/)
+ assert.match(await page.locator('#catalog-progress').innerText(),/30 de 30/)
  const mobile=await browser.newPage({viewport:{width:390,height:730},hasTouch:true,isMobile:true})
  mobile.on('pageerror',error=>errors.push(error.message))
  await mobile.goto(base)
+ await mobile.locator('#clock').tap()
+ await mobile.locator('#clock-status').waitFor()
  await solve(mobile,true)
+ assert.match(await mobile.locator('#time-result').innerText(),/dentro do tempo/)
  assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true)
  assert.deepEqual(errors,[])
- console.log('15 fases concluídas, progresso reaberto, corte inválido e desfazer verificados. Primeira fase concluída por toque.')
+ console.log('30 fases concluídas, progresso reaberto, corte inválido e desfazer verificados. Primeira fase concluída por toque.')
 }finally{await browser.close()}

@@ -7,16 +7,21 @@
     try {return JSON.parse(localStorage.getItem(store)) || {};} catch {return {};}
   }
   const saved=load();
+  const timeRecords=Array.from({length:levels.length},(_,i)=>{
+    const value=Array.isArray(saved.timeRecords)?saved.timeRecords[i]:null;
+    return Number.isFinite(value)&&value>0?value:null;
+  });
+  const groups=[[0,'Campanha'],[12,'Turno extra'],[15,'Reaproveitamento'],[20,'Projetos'],[25,'Oficina avançada']];
+  const groupAt=i=>groups.findLast(([start])=>i>=start)?.[1];
+  let timedStart=null,timedResult=null,targetSeconds=0;
   let records=Array.isArray(saved.records)?saved.records.slice(0,levels.length):[];
   records=Array.from({length:levels.length},(_,i)=>Number.isInteger(records[i])&&records[i]>0?records[i]:null);
-  let unlocked=Math.min(levels.length-1,records.findIndex(value=>value===null));
-  if(unlocked<0)unlocked=levels.length-1;
   const urlIndex=Number(new URLSearchParams(location.search).get('fase'))-1;
-  let index=Number.isInteger(urlIndex)&&urlIndex>=0&&urlIndex<=unlocked?urlIndex:
-    Number.isInteger(saved.index)&&saved.index>=0&&saved.index<=unlocked?saved.index:0;
+  let index=Number.isInteger(urlIndex)&&urlIndex>=0&&urlIndex<levels.length?urlIndex:
+    Number.isInteger(saved.index)&&saved.index>=0&&saved.index<levels.length?saved.index:0;
   let audio, muted=saved.muted===true, level, solve, segments, selected, axis, history, moves, hint, message, messageType, complete, winningRecord;
   function persist(){
-    try {localStorage.setItem(store,JSON.stringify({index,muted,records,moves:complete?[]:moves}));} catch {}
+    try {localStorage.setItem(store,JSON.stringify({index,muted,records,timeRecords,moves:complete?[]:moves}));} catch {}
   }
   function tone(kind){
     if(muted)return;
@@ -35,6 +40,7 @@
   }
   function start(next,replay=[]){
     index=next;level=levels[index];solve=solver(level);
+    timedStart=null;timedResult=null;targetSeconds=18+solve(initial(level)).cost*5;
     segments=[initial(level)];selected=segments[0];axis='x';history=[];moves=[];hint=null;complete=false;winningRecord=false;
     message=index===0?'Primeiro corte: toque na linha vertical entre a área amarela e a sobra.':'Toque em um trecho de metal e escolha a linha de corte.';
     messageType='';
@@ -74,9 +80,9 @@
       piece.onclick=()=>{selected=rect;hint=null;message='Escolha uma linha tracejada dentro do trecho marcado.';messageType='';render();};
     }
     for(const [i,part] of level.parts.entries()){
-      const tag=add('div',`part${done(part)?' done':''}`,undefined,frame);
+      const tag=add('div',`part${part.reuse?' reuse':''}${done(part)?' done':''}`,undefined,frame);
       position(tag,part);tag.setAttribute('aria-hidden','true');
-      add('small','part-letter',done(part)?'✓':String.fromCharCode(65+i),tag);
+      add('small','part-letter',done(part)?'✓':part.reuse?'Reuso':String.fromCharCode(65+i),tag);
       add('span','part-size',`${part.w} × ${part.h}`,tag);
     }
     if(selected&&!complete){
@@ -95,20 +101,39 @@
     }
     board.replaceChildren(frame);
     $('title').textContent=level.title;
-    $('collection').textContent=`${index<12?'Campanha':'Turno extra'} · Fase ${index+1} de ${levels.length}`;
+    $('collection').textContent=`${groupAt(index)} · Fase ${index+1} de ${levels.length}`;
     $('vertical').setAttribute('aria-pressed',axis==='x');$('horizontal').setAttribute('aria-pressed',axis==='y');
     $('hint').disabled=complete;$('undo').disabled=!history.length;
     $('message').textContent=message;$('message').dataset.kind=messageType;
-    $('cut-count').textContent=history.length;$('par').textContent=solve(initial(level)).cost;
+    const par=solve(initial(level)).cost;
+    $('cut-count').textContent=history.length;$('par').textContent=par;
+    const areas=level.parts.reduce((sum,part)=>{
+      sum[part.reuse?'saved':'order']+=part.w*part.h;return sum;
+    },{order:0,saved:0});
+    const total=level.w*level.h;
+    $('material').textContent=areas.saved
+      ? `${areas.order} quadrados para o pedido · ${areas.saved} para reuso · ${total-areas.order-areas.saved} de sobra`
+      : `${areas.order} de ${total} quadrados vão para o pedido`;
+    const remaining=par-history.length;
+    $('cut-budget').textContent=remaining>=0
+      ? `${remaining} ${remaining===1?'corte':'cortes'} até a meta`
+      : `${-remaining} ${remaining===-1?'corte':'cortes'} acima da meta. Você ainda pode concluir.`;
+    $('clock').disabled=complete||history.length>0&&timedStart===null;
+    $('clock').setAttribute('aria-pressed',String(timedStart!==null));
+    $('clock').textContent=timedStart===null?'Contra o relógio':'Cancelar relógio';
+    updateClock();
     $('quantity').textContent=`${ready} de ${level.parts.length} ${level.parts.length===1?'peça pronta':'peças prontas'}`;
     $('bar').style.width=`${ready/level.parts.length*100}%`;
     $('parts').replaceChildren(...level.parts.map((part,i)=>{
       const li=document.createElement('li');
-      const mark=add('span',done(part)?'check':'letter',done(part)?'✓':String.fromCharCode(65+i),li);
+      const mark=add('span',done(part)?'check':'letter',done(part)?'✓':part.reuse?'R':String.fromCharCode(65+i),li);
       mark.setAttribute('aria-hidden','true');
-      add('strong','',`${part.w} × ${part.h}`,li);add('small','',done(part)?'Pronta':'Na chapa',li);return li;
+      add('strong','',`${part.w} × ${part.h}`,li);add('small','',part.reuse?(done(part)?'Guardado':'Retalho'):(done(part)?'Pronta':'Na chapa'),li);return li;
     }));
     $('success').hidden=!complete;
+    $('time-result').hidden=timedResult===null||!complete;
+    if(timedResult!==null)$('time-result').textContent=
+      `${clockLabel(timedResult)} · ${timedResult<=targetSeconds?'dentro do tempo':'pedido entregue após a meta de tempo'}`;
     if(complete){
       const optimal=history.length===solve(initial(level)).cost;
       $('result').textContent=optimal?`${history.length} ${history.length===1?'corte':'cortes'}, na meta da oficina!`:
@@ -137,7 +162,10 @@
     if(ready===level.parts.length){
       complete=true;message='Todas as peças estão prontas.';winningRecord=records[index]===null||history.length<records[index];
       if(winningRecord)records[index]=history.length;
-      unlocked=Math.max(unlocked,Math.min(index+1,levels.length-1));
+      if(timedStart!==null){
+        timedResult=Math.max(.001,(performance.now()-timedStart)/1000);timedStart=null;
+        if(timeRecords[index]===null||timedResult<timeRecords[index])timeRecords[index]=timedResult;
+      }
       persist();tone('finish');render();$('next').focus({preventScroll:true});return;
     }
     message=ready>count?'Peça pronta! Continue com o metal restante.':'Corte feito. Escolha a próxima linha.';
@@ -151,7 +179,7 @@
   function undo(){
     if(!history.length)return;
     const last=history.pop();moves.pop();segments=last.segments;selected=last.selected;axis=last.axis;
-    complete=false;hint=null;message='Último corte desfeito.';messageType='';persist();render();
+    complete=false;timedResult=null;hint=null;message='Último corte desfeito.';messageType='';persist();render();
   }
   function showHint(){
     if(complete)return;
@@ -164,17 +192,34 @@
   }
   function showOrders(){
     const list=$('levels');list.replaceChildren();
-    $('catalog-progress').textContent=`${records.filter(Boolean).length} de ${levels.length} pedidos completos`;
+    const optimal=records.filter((value,i)=>value===solver(levels[i])(initial(levels[i])).cost).length;
+    $('catalog-progress').textContent=`${records.filter(Boolean).length} de ${levels.length} pedidos completos · ${optimal} na meta de cortes`;
     for(const [i,level] of levels.entries()){
+      if(groups.some(([start])=>start===i))add('h3','phase-group',groupAt(i),list);
       const btn=add('button',i===index?'current':'',undefined,list);
       add('span','number',String(i+1).padStart(2,'0'),btn);
       add('span','',level.title,btn);
-      add('small','',records[i]?`${records[i]} ${records[i]===1?'corte':'cortes'}`:i<=unlocked?'Jogar':'Bloqueada',btn);
-      btn.disabled=i>unlocked;
+      add('small','',timeRecords[i]?`${clockLabel(timeRecords[i])}`:records[i]?`${records[i]} ${records[i]===1?'corte':'cortes'}`:'Jogar',btn);
       btn.onclick=()=>{$('catalog').close();start(i);$('title').tabIndex=-1;$('title').focus();};
     }
     $('catalog').showModal();
   }
+  function clockLabel(seconds){
+    const whole=Math.max(0,Math.ceil(seconds));
+    return `${Math.floor(whole/60)}:${String(whole%60).padStart(2,'0')}`;
+  }
+  function updateClock(){
+    $('clock-status').hidden=timedStart===null;
+    if(timedStart===null)return;
+    const left=targetSeconds-(performance.now()-timedStart)/1000;
+    $('clock-status').textContent=left>0?`Tempo restante · ${clockLabel(left)}`:'Tempo esgotado. Você ainda pode entregar o pedido.';
+    $('clock-status').classList.toggle('near-end',left<=10);
+  }
+  setInterval(updateClock,250);
+  $('clock').onclick=()=>{
+    if(complete||history.length&&timedStart===null)return;
+    timedStart=timedStart===null?performance.now():null;timedResult=null;render();
+  };
   function audioLabel(){
     $('sound').textContent=muted?'Som desligado':'Som ligado';
     $('sound').setAttribute('aria-pressed',String(!muted));
