@@ -4,7 +4,7 @@ const browser=await chromium.launch({
  executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',
  args:['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding']
 })
-const base=process.env.GAME_URL||'http://127.0.0.1:3303'
+const base=process.env.GAME_URL||'http://127.0.0.1:3303/telhados/'
 const aContext=await browser.newContext({viewport:{width:560,height:320},permissions:['clipboard-read','clipboard-write']})
 const bContext=await browser.newContext({viewport:{width:480,height:285},hasTouch:true,isMobile:true})
 const a=await aContext.newPage(), b=await bContext.newPage()

@@ -195,7 +195,7 @@ function lobby(){
 }
 async function copyInvite(){
  if(!room)return
- const url=new URL('/',location.origin)
+ const url=new URL('/telhados/',location.origin)
  url.searchParams.set('sala',room.code)
  try{await navigator.clipboard.writeText(url.href);toast('Convite copiado. Cole no WhatsApp.')}
  catch{

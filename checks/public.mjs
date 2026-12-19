@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {chromium} from '@playwright/test'
-const base=new URL(process.env.GAME_URL||'http://127.0.0.1:3000')
+const base=new URL(process.env.GAME_URL||'http://127.0.0.1:3000/telhados/')
 const health=await fetch(new URL('/saude',base))
 assert.deepEqual(await health.json(),{ok:true})
 const browser=await chromium.launch({

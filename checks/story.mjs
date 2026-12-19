@@ -5,7 +5,7 @@ const browser=await chromium.launch({
  args:['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader']
 })
 const context=await browser.newContext({viewport:{width:2560,height:1080}})
-const base=process.env.GAME_URL||'http://127.0.0.1:3303'
+const base=process.env.GAME_URL||'http://127.0.0.1:3303/telhados/'
 let page=await context.newPage()
 const errors=[]
 const watch=p=>p.on('pageerror',e=>errors.push(e.message))

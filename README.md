@@ -65,3 +65,5 @@ O puzzle 2D independente abre em `/corta-chapa/`. São 15 pedidos de oficina com
 node --test test/corta-chapa.test.mjs
 node checks/corta-chapa.mjs
 ```
+
+O Corta-Chapa é o jogo principal em [GitHub Pages](https://ernestoyt.github.io/corre-nos-telhados/). No build do servidor Node, a raiz abre o Corta-Chapa e o Corre nos Telhados fica em `/telhados/`. Convites antigos na raiz com `?sala=` redirecionam para os telhados e mantêm o código.

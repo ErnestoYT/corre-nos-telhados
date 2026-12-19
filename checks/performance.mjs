@@ -3,7 +3,7 @@ const browser=await chromium.launch({
  executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',
  args:['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader']
 })
-const base=process.env.GAME_URL||'http://127.0.0.1:3303'
+const base=process.env.GAME_URL||'http://127.0.0.1:3303/telhados/'
 try{
  for(const [label,viewport,hasTouch] of [
   ['Ultrawide', {width:2560,height:1080},false],

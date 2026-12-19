@@ -18,7 +18,7 @@ const milestones=[
 let capture
 try{
  if(shots)await mkdir(shots,{recursive:true})
- const base=process.env.GAME_URL||'http://127.0.0.1:3303'
+ const base=process.env.GAME_URL||'http://127.0.0.1:3303/telhados/'
  // The campaign itself has its own end-to-end test. This starts at the unlocked epilogue.
  await page.addInitScript(()=>{
   if(!localStorage.getItem('ct-story'))localStorage.setItem('ct-story',JSON.stringify({chapter:2,gate:2,complete:true,version:2}))

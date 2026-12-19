@@ -11,6 +11,11 @@ const io=new Server(http,{maxHttpBufferSize:4096})
 const dist=new URL(process.env.GAME_DIST==='checks'?'./dist-check/':'./dist/',import.meta.url)
 app.use(compression())
 app.get('/saude',(_req,res)=>res.json({ok:true}))
+app.get('/',(req,res)=>{
+ const query=new URL(req.originalUrl,'http://localhost').search
+ res.redirect(new URLSearchParams(query).has('sala')?'/telhados/'+query:'/corta-chapa/'+query)
+})
+app.get('/telhados',(_req,res)=>res.sendFile(fileURLToPath(new URL('index.html',dist))))
 app.use('/assets',express.static(fileURLToPath(new URL('assets/',dist)),{immutable:true,maxAge:'1y'}))
 app.use(express.static(fileURLToPath(dist)))
 const rooms=new Map()
