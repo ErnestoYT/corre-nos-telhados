@@ -17,3 +17,10 @@
 - As duas rotas da campanha foram concluídas em Chromium. O teste de física e de protocolo passou com seis casos.
 - Dois clientes Chromium concluíram a corrida e a revanche locais após a mudança do cenário. Também foram verificados queda, desconexão e ajuste dos gráficos em corrida.
 - As malhas estáticas agora agrupam as cores no próprio vértice. Em Baixo, postes, carros e alguns detalhes distantes ficam fora da renderização. Na amostra curta em Chromium/SwiftShader, o salto central foi de 5 para 7 FPS em ultrawide e de 14 para 20 FPS no celular emulado entre o primeiro e o último build da atualização. A comparação com os 9 e 29 FPS da edição anterior ainda mostra regressão em software. Metas em hardware físico seguem sem verificação.
+
+## Expansão Encontro no Morro
+
+- O capítulo final inclui dez saltos com deslocamentos laterais, cinco checkpoints e medalhas por tempo. A Enseada é uma quarta pista independente, com passarelas à beira da água.
+- Personagens com braços e pernas articulados, texturas fotográficas CC0 e passos e aterrissagens sintetizados de acordo com madeira, metal, jardim e alvenaria. O placar da sala conta vitórias nas revanches.
+- A sequência visual de cinco quadros mostrou que o anel do checkpoint podia competir com a leitura do pouso próximo. A seta no piso agora identifica a próxima plataforma. As cinco capturas foram refeitas na mesma corrida após o ajuste.
+- Build e sete testes automatizados passaram. As duas pistas novas foram concluídas na simulação de física e a corrida final foi concluída no navegador.

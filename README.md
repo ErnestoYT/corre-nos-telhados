@@ -48,3 +48,11 @@ STORY_ROUTE=safe node checks/story.mjs
 ```
 
 Use `CHROMIUM_PATH` se o Chromium estiver instalado em outro caminho.
+
+## Final e pistas extras
+
+Depois de sintonizar a Rádio Maré, a corrida final sobe o morro em dez saltos com curvas e passarelas estreitas. A final guarda checkpoints no aparelho e concede medalhas por tempo. As pistas Encontro no Morro e Passarelas da Enseada também estão disponíveis no treino e nas salas. Uma sala mantém o placar de vitórias durante as revanches.
+
+As texturas fotográficas de [telhas de barro](https://polyhaven.com/a/clay_roof_tiles), [concreto gasto](https://polyhaven.com/a/concrete_floor_worn_001) e [madeira](https://polyhaven.com/a/roof_planks) são do Poly Haven, sob CC0. Os modelos do cenário e os sons de passos e aterrissagens foram feitos para o jogo.
+
+Para reproduzir a verificação do capítulo final e gerar cinco imagens consecutivas, sirva o build de diagnóstico e rode `CORRE_SHOTS=/caminho/para/capturas node checks/finale.mjs`. Use `CORRE_RESUME=1 node checks/finale.mjs` para testar retomar a final depois de recarregar.

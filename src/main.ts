@@ -9,8 +9,8 @@ import {runner,step,stepTime} from './physics.mjs'
 import './style.css'
 
 type Track=typeof courses[number]
-type Mode='story'|'training'|'online'
-type Person={id:string;name:string;color:number;ready:boolean;time:number|null;gate:number}
+type Mode='story'|'finale'|'training'|'online'
+type Person={id:string;name:string;color:number;ready:boolean;time:number|null;gate:number;wins?:number}
 type Room={code:string;track:number;host:string;start:number;round:number;phase:'lobby'|'race'|'results';message?:string;players:Person[]}
 type Remote={x:number;y:number;z:number;facing:number;grounded:boolean;reset:boolean;color:number;round:number}
 type Progress={chapter:number;gate:number;complete:boolean;version?:number;pending?:boolean}
@@ -35,6 +35,10 @@ const invite=(new URLSearchParams(location.search).get('sala')??'').slice(0,5).t
 const prefs=get('ct-prefs',{quality:'auto',controls:'auto',fps:false})
 let progress=get<Progress>('ct-story',{chapter:0,gate:0,complete:false,version:2})
 let story:typeof import('./story')|undefined
+const finaleTrack=courses[2]
+const emptyFinale={gate:0,elapsed:0,complete:false}
+let finale=get('ct-finale',emptyFinale)
+if(!Number.isInteger(finale.gate)||finale.gate<0||finale.gate>finaleTrack.gates.length||!Number.isFinite(finale.elapsed)||finale.elapsed<0)finale={...emptyFinale}
 let world:World
 try{world=new World(canvas)}catch{
  panel.innerHTML='<section class="card"><h1>O bairro precisa de WebGL</h1><p>Ative a aceleração gráfica do navegador e tente abrir o jogo de novo.</p></section>'
@@ -43,7 +47,7 @@ try{world=new World(canvas)}catch{
 const socket=io({autoConnect:false,reconnection:true})
 let room:Room|undefined
 let route=0, track:Track=courses[0], mode:Mode='training'
-let p=runner(track.spawn), gate=0, yaw=0, pitch=.43, jump=false, active=false, finished=false
+let p=runner(track.spawn), gate=0, currentRoof=0, yaw=0, pitch=.43, jump=false, active=false, finished=false
 let phase='menu', modal=false, back:()=>void=home
 let started=0, finalTime=0, clockOffset=0, bestPing=Infinity, accumulator=0,lastSend=0
 let remote:Remote|undefined, displayed:Remote|undefined, rivalColor=-1
@@ -273,7 +277,7 @@ function begin(next:Track,newMode:Mode,nextGate:number,start:number){
  updateTarget();hide()
 }
 function spawn(tell=true){
- p=runner(checkpoint(track,gate));yaw=0;pitch=.43;accumulator=0
+ p=runner(checkpoint(track,gate));currentRoof=gate>0?track.gates[gate-1]:0;yaw=0;pitch=.43;accumulator=0
  world.follow(p,yaw,pitch,1,true)
  if(tell&&mode==='online'&&room&&liveNow()>=started){
   socket.emit('motion',{x:p.x,y:p.y,z:p.z,facing:p.facing,grounded:true,round:room.round,reset:true})
@@ -287,13 +291,14 @@ function updateTarget(){
   const c=progress.chapter
   const chapter=story?.chapters[c]
   task.innerHTML=`<small>CAPÍTULO ${c+1} · ${chapter?.title??''}</small><strong>${chapter?.objectives[gate]??(progress.complete?'Rádio Maré no ar':'Sintonize a Rádio Maré')}</strong>`
- }else task.innerHTML=`<small>${mode==='online'?'CORRIDA ONLINE':'TREINO'}</small><strong>${track.name}</strong>`
+ }else task.innerHTML=`<small>${mode==='online'?'CORRIDA ONLINE':mode==='finale'?'CAPÍTULO FINAL · PRIMEIRA LARGADA':'TREINO'}</small><strong>${track.name}</strong>`
 }
 function saveStory(){set('ct-story',{...progress,version:2})}
 async function loadStory(){
  if(!progress||!Number.isInteger(progress.chapter)||!Number.isInteger(progress.gate)||progress.chapter<0||progress.chapter>2||progress.gate<0||progress.gate>(progress.chapter===2?2:1))progress={chapter:0,gate:0,complete:false}
  if(progress.complete&&progress.version!==2)progress={chapter:0,gate:0,complete:false,version:2}
  story??=await import('./story')
+ if(progress.complete&&finale.gate>0&&!finale.complete){startFinale(true);return}
  const chapter=story.chapters[progress.chapter]
  route=progress.chapter
  begin({name:chapter.title,...chapter},'story',progress.complete?2:progress.gate,performance.now())
@@ -367,11 +372,33 @@ function showEnding(){
  world.broadcastLights()
  lines(story.ending,()=>{
   active=false;el('hud').hidden=true
-  show(wrap('Rádio Maré no ar',`<p>87,5 FM voltou a transmitir e a corrida do bairro largou.</p>
-   <div class="row"><button class="primary" id="home">Menu principal</button><button id="replay">Recomeçar história</button></div>`))
+  show(wrap('Rádio Maré no ar',`<p>O sinal voltou. Agora falta disputar a corrida do bairro, da marquise até o alto do morro.</p>
+   <div class="row"><button class="primary" id="finale">${finale.complete?'Disputar a final de novo':'Disputar a final'}</button><button id="home">Menu principal</button><button id="replay">Recomeçar história</button></div>`))
+  button('finale',()=>startFinale())
   button('home',home)
-  button('replay',()=>{progress={chapter:0,gate:0,complete:false,version:2};saveStory();void loadStory()})
+  button('replay',()=>{finale={...emptyFinale};set('ct-finale',finale);progress={chapter:0,gate:0,complete:false,version:2};saveStory();void loadStory()})
  })
+}
+function startFinale(resume=false){
+ route=2
+ if(!resume){finale={...emptyFinale};set('ct-finale',finale)}
+ begin(finaleTrack,'finale',finale.gate,performance.now()-finale.elapsed)
+ if(!resume)lines([
+  'Caio · Essa é a última corrida da noite. No morro, as passarelas são mais estreitas. Procure as faixas claras e alinhe antes da beirada.',
+  'Lia · Se a frente tá fora do eixo, eu ajusto ainda no telhado. Na rua já tem gente gritando o meu nome.'
+ ],()=>{started=performance.now()+3000})
+}
+function finishFinale(){
+ finished=true;active=false;leavePointer();updateTouch()
+ el('hud').hidden=true
+ const medal=finalTime<=18000?'Ouro':finalTime<=28000?'Prata':'Bronze'
+ const best=get('ct-best-finale',0)
+ if(!best||finalTime<best)set('ct-best-finale',finalTime)
+ show(wrap('O bairro cruzou a linha',`<p class="big-time">${elapsed(finalTime)}</p>
+  <p>Medalha de ${medal}. Na subida, Lia ouve o bairro inteiro repetindo a transmissão da Maré.</p>
+  <p>Ouro até 18 s · Prata até 28 s · Bronze na chegada</p>
+  <div class="row"><button class="primary" id="retry">Correr de novo</button><button id="home">Menu principal</button></div>`))
+ button('retry',()=>startFinale());button('home',home)
 }
 function results(){
  leavePointer();finished=true;updateTouch()
@@ -389,7 +416,7 @@ function results(){
  if(a?.time==null||b?.time==null)return
  show(wrap(a.time===b.time?'Empate':escape(a.name)+' venceu',`<ul class="scores">
  <li>${escape(a.name)} <strong>${elapsed(a.time)}</strong></li><li>${escape(b.name)} <strong>${elapsed(b.time)}</strong></li></ul>
- <p>Diferença de ${elapsed(b.time-a.time)}</p><div class="row"><button class="primary" id="rematch">${state()?.ready?'Cancelar revanche':'Revanche'}</button><button id="home">Sair</button></div>`))
+ <p>Diferença de ${elapsed(b.time-a.time)}</p><p class="series">Vitórias na sala · ${escape(a.name)} ${a.wins??0} × ${b.wins??0} ${escape(b.name)}</p><div class="row"><button class="primary" id="rematch">${state()?.ready?'Cancelar revanche':'Revanche'}</button><button id="home">Sair</button></div>`))
  button('rematch',()=>socket.emit('ready'));button('home',home)
 }
 
@@ -435,19 +462,28 @@ addEventListener('resize',()=>world.setQuality(quality))
 button('again',()=>{if(!finished)spawn()})
 button('gear',()=>settings(()=>{if(room?.phase==='results')results();else if(active)hide();else home()}))
 let audio:AudioContext|undefined
-let footstep:AudioBuffer|undefined
+const footsteps=new Map<string,AudioBuffer>()
 let nextFootfall=0
 function rooftopStep(landed=false){
  if(!audio||audio.state!=='running')return
+ const roof=track.roofs.find(r=>onRoof(r,p))
+ const kind=roof?.kind==='walk'?'wood':roof?.kind==='metal'?'metal':roof?.kind==='garden'?'gravel':'masonry'
+ let footstep=footsteps.get(kind)
  if(!footstep){
-  const count=Math.floor(audio.sampleRate*.085)
+  const tail=kind==='metal'?.19:kind==='wood'?.13:.095
+  const count=Math.floor(audio.sampleRate*tail)
   footstep=audio.createBuffer(1,count,audio.sampleRate)
   const samples=footstep.getChannelData(0)
   let low=0
   for(let i=0;i<count;i++){
-   low=(low*2+(Math.random()*2-1))/3
-   samples[i]=low*(1-i/count)**3
+   const t=i/audio.sampleRate, noise=Math.random()*2-1, decay=(1-i/count)**3
+   low=(low*2+noise)/3
+   const ring=kind==='metal'?.26*Math.sin(t*2*Math.PI*540)+.14*Math.sin(t*2*Math.PI*773):
+    kind==='wood'?.35*Math.sin(t*2*Math.PI*153):
+    kind==='gravel'?.36*noise*Math.max(0,Math.cos(t*470)):.15*Math.sin(t*2*Math.PI*111)
+   samples[i]=(low*.57+ring)*decay
   }
+  footsteps.set(kind,footstep)
  }
  const source=audio.createBufferSource(),gain=audio.createGain()
  source.buffer=footstep
@@ -500,7 +536,11 @@ world.engine.runRenderLoop(()=>{
     if(mode!=='online'&&p.grounded&&gate<track.gates.length&&onRoof(track.roofs[track.gates[gate]],p)){
      gate++;updateTarget();sound()
      if(mode==='story'){void storyGate();break}
-     if(gate===track.gates.length){finalTime=time;results();break}
+     if(mode==='finale'){
+      finale={gate,elapsed:time,complete:gate===track.gates.length}
+      set('ct-finale',finale)
+      if(finale.complete){finalTime=time;finishFinale();break}
+     }else if(gate===track.gates.length){finalTime=time;results();break}
     }
    }
    if(mode==='online'&&room&&now-lastSend>42){
@@ -520,6 +560,13 @@ world.engine.runRenderLoop(()=>{
   if(!finished&&!modal&&!dialog.length&&p.grounded&&Math.hypot(p.vx,p.vz)>2&&now>=nextFootfall){
    rooftopStep();nextFootfall=now+265
   }
+  if(p.grounded){
+   const index=track.roofs.findIndex(r=>onRoof(r,p))
+   if(index>=0)currentRoof=index
+  }
+  const railBranch=mode==='story'&&progress.chapter===1&&currentRoof===5
+  const nextRoof=railBranch?(p.x< -1.1?6:8):currentRoof+1
+  world.nextLanding(finished?undefined:track.roofs[nextRoof])
   world.pose(world.player,p,track.roofs,dt)
   const spectator=finished&&mode==='online'&&displayed
   const endView=finished&&mode==='story'

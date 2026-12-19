@@ -53,6 +53,10 @@ test('dois sockets completam a corrida e iniciam revanche na mesma sala', {timeo
  assert.deepEqual(await b.emitWithAck('join',{name:'Caio',code}),{ok:true})
  assert.match((await c.emitWithAck('join',{name:'Ivo',code})).error,/cheia/)
  assert.match((await c.emitWithAck('join',{name:'Ivo',code:'XXXXX'})).error,/expirado/)
+ for(const track of [2,3,0]){
+  a.emit('track',track)
+  while(ra.track!==track||rb?.track!==track)await delay(10)
+ }
  a.emit('ready');b.emit('ready')
  while(!ra.start)await delay(10)
  assert.equal(ra.start,rb.start)
@@ -69,10 +73,12 @@ test('dois sockets completam a corrida e iniciam revanche na mesma sala', {timeo
  assert.ok(air)
  assert.ok(ra.players[0].time<ra.players[1].time)
  assert.ok(ra.players.every(p=>p.gate===3))
+ assert.deepEqual(ra.players.map(p=>p.wins),[1,0])
  a.emit('ready');b.emit('ready')
  while(ra.round!==2)await delay(10)
  assert.equal(ra.code,code)
  assert.ok(ra.players.every(p=>p.time===null&&p.gate===0))
+ assert.deepEqual(ra.players.map(p=>p.wins),[1,0])
  b.disconnect()
  while(ra.phase!=='lobby')await delay(10)
  assert.match(ra.message,/saiu/)

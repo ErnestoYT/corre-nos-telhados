@@ -21,7 +21,7 @@ function broadcast(room){
  room.activity=Date.now()
  io.to(room.code).emit('room',{
   code:room.code, track:room.track, host:room.host, start:room.start, round:room.round,
-  phase:room.phase, message:room.message, players:players(room).map(({id,name,color,ready,time,gate})=>({id,name,color,ready,time,gate}))
+  phase:room.phase, message:room.message, players:players(room).map(({id,name,color,ready,time,gate,wins})=>({id,name,color,ready,time,gate,wins}))
  })
 }
 function leave(socket){
@@ -35,7 +35,7 @@ function leave(socket){
  room.phase='lobby'
  room.start=0
  room.message='O outro corredor saiu. Compartilhe o convite para jogar de novo.'
- for(const p of players(room)){p.ready=false;p.time=null;p.gate=0}
+ for(const p of players(room)){p.ready=false;p.time=null;p.gate=0;p.wins=0}
  broadcast(room)
 }
 io.on('connection',socket=>{
@@ -49,7 +49,7 @@ io.on('connection',socket=>{
    if(rooms.size>=200)return reply({error:'Servidor cheio. Tente novamente em alguns minutos.'})
    let code
    do{code=Array.from({length:5},()=>alphabet[randomInt(alphabet.length)]).join('')}while(rooms.has(code))
-   const track=payload.track===1?1:0
+   const track=Number.isInteger(payload.track)&&courses[payload.track]?payload.track:0
    room={code,track,host:socket.id,phase:'lobby',round:0,start:0,activity:Date.now(),players:new Map()}
    rooms.set(code,room)
   }else{
@@ -61,7 +61,7 @@ io.on('connection',socket=>{
   leave(socket)
   socket.data.code=room.code
   socket.join(room.code)
-  room.players.set(socket.id,{id:socket.id,name,color:players(room)[0]?.color===0?1:0,ready:false,time:null,gate:0,last:0})
+  room.players.set(socket.id,{id:socket.id,name,color:players(room)[0]?.color===0?1:0,ready:false,time:null,gate:0,last:0,wins:0})
   room.message=''
   reply({ok:true})
   broadcast(room)
@@ -106,7 +106,12 @@ io.on('connection',socket=>{
    p.gate++
    if(p.gate===track.gates.length){
     p.time=now-room.start
-    if(players(room).every(p=>p.time!==null))room.phase='results'
+    const [a,b]=players(room)
+    if(a&&b&&a.time!==null&&b.time!==null){
+     room.phase='results'
+     if(a.time<b.time)a.wins++
+     if(b.time<a.time)b.wins++
+    }
    }
    broadcast(room)
   }

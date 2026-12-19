@@ -18,6 +18,10 @@ import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight'
 import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight'
 import {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent'
+import {Texture} from '@babylonjs/core/Materials/Textures/texture'
+import tilesMap from './assets/telhas.webp?url'
+import woodMap from './assets/madeira.webp?url'
+import concreteMap from './assets/concreto.webp?url'
 import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import {Ray} from '@babylonjs/core/Culling/ray'
 import {roof} from './tracks.mjs'
@@ -37,6 +41,7 @@ export class World {
  level:TransformNode
  detail:TransformNode
  marker:TransformNode
+ landing:TransformNode
  materials=new Map<string,StandardMaterial>()
  qualities=1
  blockers:Mesh[]=[]
@@ -64,6 +69,12 @@ export class World {
   this.detail=new TransformNode('Detalhes da rua',this.scene)
   this.detail.parent=this.level
   this.marker=new TransformNode('Objetivo',this.scene)
+  this.landing=new TransformNode('Seta de pouso',this.scene)
+  for(const side of [-1,1]){
+   const stroke=this.box('Pouso',side*.25,.024,0,.16,.025,.78,'#FFE4A7',this.landing,true)
+   stroke.rotation.y=side*.72
+  }
+  this.landing.setEnabled(false)
   this.player=this.avatar('#F9BE56','Lia')
   this.rival=this.avatar('#49D8DF','Caio')
   this.rival.root.setEnabled(false)
@@ -93,25 +104,40 @@ export class World {
   body.parent=root;body.position.set(0,1.08,0);body.scaling.z=.68
   body.isPickable=false;body.material=this.mat(color)
   const jacket:Mesh[]=[body]
-  this.box('Mochila',0,1.12,-.21,.38,.46,.17,'#253343',root)
+  this.ball('Costas da mochila',0,1.13,-.21,.43,.49,.22,'#293843',root)
+  this.box('Bolso da mochila',0,1.03,-.313,.28,.19,.07,'#416470',root)
+  for(const side of [-1,1]){
+   this.box('Alça da mochila',side*.187,1.16,-.163,.065,.41,.052,'#2E3943',root)
+   this.ball('Orelha',side*.164,1.59,.012,.064,.095,.072,'#A96549',root)
+  }
   this.ball('Cabeça',0,1.57,0,.34,.38,.33,'#A96549',root)
   this.ball('Cabelo',0,1.7,-.035,.37,.22,.37,'#2E2430',root)
   this.box('Faixa refletiva da mochila',0,1.07,-.307,.29,.047,.035,'#F5D883',root,true)
   const limbs:TransformNode[]=[]
+  const lower:TransformNode[]=[]
   for(const x of [-1,1]){
    for(const arm of [true,false]){
     const joint=new TransformNode('Articulação',this.scene)
     joint.parent=root;joint.position.set(x*(arm?.35:.15),arm?1.31:.79,0)
-    const limb=CreateCylinder('Membro',{diameterTop:arm?.2:.26,diameterBottom:arm?.14:.18,height:arm?.42:.62,tessellation:7},this.scene)
-    limb.parent=joint;limb.position.y=arm?-.19:-.34
-    limb.material=this.mat(arm?color:'#243747');limb.isPickable=false
+    const sleeve=arm?color:'#243747'
+    const length=arm?.25:.35
+    const upper=CreateCylinder('Membro superior',{diameterTop:arm?.205:.257,diameterBottom:arm?.148:.192,height:length,tessellation:8},this.scene)
+    upper.parent=joint;upper.position.y=-length*.48
+    upper.material=this.mat(sleeve);upper.isPickable=false
+    const hinge=new TransformNode('Dobra',this.scene)
+    hinge.parent=joint;hinge.position.y=-length*.90
+    this.ball('Articulação',0,0,0,arm?.148:.192,arm?.133:.176,arm?.148:.192,sleeve,hinge)
+    const shin=CreateCylinder('Membro inferior',{diameterTop:arm?.143:.195,diameterBottom:arm?.108:.157,height:arm?.215:.33,tessellation:8},this.scene)
+    shin.parent=hinge;shin.position.y=arm?-.10:-.15
+    shin.material=this.mat(sleeve);shin.isPickable=false
     if(arm){
-     jacket.push(limb)
-     this.ball('Mão',0,-.41,0,.15,.15,.15,'#A96549',joint)
+     jacket.push(upper,shin)
+     this.ball('Mão',0,-.225,.018,.137,.17,.128,'#A96549',hinge)
     }else{
-     this.box('Tênis',0,-.67,.065,.22,.13,.33,'#EFE2C9',joint)
-     this.box('Solado',0,-.74,.065,.23,.055,.34,'#56616B',joint)
+     this.ball('Tênis',0,-.325,.079,.233,.155,.348,'#EFE2C9',hinge)
+     this.box('Solado',0,-.386,.077,.225,.055,.32,'#56616B',hinge)
     }
+    lower.push(hinge)
     limbs.push(joint)
    }
   }
@@ -120,7 +146,7 @@ export class World {
   ground.rotation.x=Math.PI/2
   ground.material=this.mat('#54382F')
   ground.visibility=.37;ground.isPickable=false
-  return {root,limbs,ground,jacket,phase:0}
+  return {root,limbs,lower,ground,jacket,phase:0}
  }
  rebuild(roofs:Roof[], route=0){
   this.level.dispose(false,false)
@@ -130,8 +156,23 @@ export class World {
   this.detail.setEnabled(this.qualities>0)
   this.blockers=[];this.radioLed=undefined
   const maxZ=Math.max(...roofs.map(r=>r.z))
+  const shore=route===3
+  this.landing.setEnabled(false)
   this.sky(maxZ)
   this.box('Rua',0,-8.4,maxZ/2,200,.75,maxZ+135,'#766D6A')
+  if(shore){
+   this.box('Baía',-58,-7.87,maxZ/2,91,.25,maxZ+120,'#60879B')
+   this.box('Mureta do cais',-13.06,-7.56,maxZ/2,.56,.58,maxZ+75,'#8B827D')
+   for(let i=0;i<13;i++){
+    const x=-19-i%4*7,z=-19+i*11.4
+    this.box('Reflexo da baía',x,-7.73,z,7+i%4*2,.02,.11,'#82A5AE')
+    if(i%4===1){
+     this.box('Casco',x,-7.36,z,1.65,.65,3.9,i%2?'#AD6C61':'#CBBB98')
+     this.box('Cabine do barco',x,-6.88,z+.55,1.26,.46,1.45,'#E0CFB3')
+     this.box('Mastro do barco',x,-6.3,z-.62,.06,1.9,.06,'#586971')
+    }
+   }
+  }
   for(const side of [-1,1]){
    const x=side===-1?-10:12
    this.box('Calçada',x-3,-7.93,maxZ/2,1.3,.14,maxZ+75,'#A49686')
@@ -153,6 +194,7 @@ export class World {
   const city=[]
   for(let i=0;i<Math.min(17,Math.ceil(maxZ/9)+4);i++){
    for(const side of [-1,1]){
+    if(shore&&side===-1)continue
     const n=i*2+(side===1?1:0)
     city.push(roof(side*(19+n%3*1.8),i*9.5-17,6+n%4,7+n%2,-3.7+n%7*.73))
     if(i%2===0)city.push(roof(side*(34+n%5),i*9.5-14,11,12,-2+n%6*1.2))
@@ -172,7 +214,7 @@ export class World {
    if(playable){
     const floor=CreateGround('Cobertura', {width:r.w-.08,height:r.d-.08},this.scene)
     floor.parent=this.level;floor.position.set(r.x,r.y+.002,r.z)
-    floor.material=this.roofMaterial(r.kind==='walk'?'walk':i%2?'tile':'slab')
+    floor.material=this.roofMaterial(r.kind==='walk'||r.kind==='metal'||r.kind==='tile'?r.kind:r.kind==='roof'&&i%2?'tile':'slab')
     floor.isPickable=false;floor.receiveShadows=true
     for(const side of [-1,1]){
      const innerX=r.x+side*(r.w/2+.15)
@@ -197,6 +239,21 @@ export class World {
      }
     }
     if(r.kind==='tank')this.tank(r.x+3,r.y,r.z+1)
+    if(r.kind==='garden'){
+     for(const side of [-1,1]){
+      const x=r.x+side*(r.w/2+.34)
+      this.box('Canteiro',x,r.y+.30,r.z,1.1,.6,r.d*.73,'#8D5D49')
+      for(const offset of [-2,0,2])this.ball('Horta comunitária',x,r.y+.79,r.z+offset,.98,.73,1.35,offset===0?'#688658':'#78906D')
+     }
+    }
+    if(r.kind==='metal'){
+     for(const side of [-1,1]){
+      const x=r.x+side*(r.w/2+.22)
+      this.box('Viga da passarela',x,r.y-.43,r.z,.36,.51,r.d,'#4A6471')
+      this.box('Corrimão',x,r.y+.91,r.z,.071,.09,r.d*.85,'#94A5A7')
+      for(const offset of [-.39,0,.39])this.box('Montante',x,r.y+.45,r.z+r.d*offset,.095,.92,.095,'#768E94')
+     }
+    }
    }else if(i%4===0)this.tank(r.x,r.y,r.z)
    if(playable || i%2===0){
     for(let row=0;row<(playable?2:1);row++){
@@ -339,31 +396,25 @@ export class World {
   const key='superfície:'+kind
   const cached=this.materials.get(key)
   if(cached)return cached
-  const tex=new DynamicTexture(key,{width:512,height:512},this.scene,true)
-  const ctx=tex.getContext() as CanvasRenderingContext2D
-  ctx.fillStyle=kind==='tile'?'#A35F4C':kind==='walk'?'#8E7461':'#96796C'
-  ctx.fillRect(0,0,512,512)
-  if(kind==='tile'){
-   for(let r=0;r<24;r++)for(let c=0;c<20;c++){
-    const x=c*27+(r%2===0?-12:0),y=r*23
-    ctx.fillStyle=['#AB6450','#BB7156','#AD6853','#9E5946'][(c*7+r*13)%4]
-    ctx.fillRect(x+1,y+2,25,20)
-    ctx.fillStyle='#D381635F';ctx.fillRect(x+4,y+3,3,17)
-    ctx.fillStyle='#68433C68';ctx.fillRect(x+1,y+19,25,3)
-   }
-  }else{
-   for(let i=0;i<26;i++){
-    ctx.fillStyle=kind==='walk'?(i%2===0?'#A98A68':'#826A55'):'#B79A8766'
-    ctx.fillRect(0,i*20,512,kind==='walk'?17:1)
-   }
-  }
-  for(let i=0;i<350;i++){
-   ctx.fillStyle=i%2?'#452E302A':'#FCDDBB21'
-   ctx.fillRect((137*i+19)%512,(173*i*i+51)%512,1+i%5,1+i%3)
-  }
-  tex.update()
   const material=new StandardMaterial(key,this.scene)
-  material.diffuseTexture=tex;material.specularColor.set(.03,.03,.03)
+  if(kind==='metal'){
+   const tex=new DynamicTexture(key,{width:128,height:128},this.scene,true)
+   const ctx=tex.getContext() as CanvasRenderingContext2D
+   ctx.fillStyle='#77848C';ctx.fillRect(0,0,128,128)
+   for(let row=0;row<8;row++)for(let col=0;col<8;col++){
+    const x=col*16+(row%2?5:0),y=row*16
+    ctx.fillStyle='#4D5C68';ctx.fillRect(x+2,y+3,8,2)
+    ctx.fillStyle='#B1BEC1';ctx.fillRect(x+1,y+2,8,1)
+   }
+   tex.update();material.diffuseTexture=tex
+  }else{
+   const tex=new Texture(kind==='tile'?tilesMap:kind==='walk'?woodMap:concreteMap,this.scene)
+   tex.uScale=kind==='tile'?3:2;tex.vScale=kind==='tile'?3:2
+   tex.anisotropicFilteringLevel=4
+   material.diffuseTexture=tex
+  }
+  material.diffuseColor=Color3.FromHexString(kind==='walk'?'#F0D3AA':kind==='tile'?'#E1A189':'#E3CFB8')
+  material.specularColor.set(.04,.04,.04)
   this.materials.set(key,material)
   return material
  }
@@ -384,6 +435,10 @@ export class World {
    const beacon=this.ball('Luz no ar',x+side*3.2,y+3.8,z+.16,.5,.5,.5,'#A0FFE2')
    beacon.material=this.mat('#A0FFE2',true)
   }
+ }
+ nextLanding(r?:Roof){
+  this.landing.setEnabled(Boolean(r))
+  if(r)this.landing.position.set(r.x,r.y,r.z-r.d/2+.68)
  }
  target(r?:Roof){
   this.marker.setEnabled(Boolean(r))
@@ -412,6 +467,9 @@ export class World {
   for(const [i,limb] of avatar.limbs.entries()){
    const target=p.grounded?(run?Math.sin(avatar.phase)*.67*(i===0||i===3?1:-1):0):(i%2===0?-.65:.43)
    limb.rotation.x+=(target-limb.rotation.x)*Math.min(1,dt*14)
+   const hinge=avatar.lower[i]
+   const bend=p.grounded?(run?(i%2===0?-.29:Math.max(0,-target)*1.2):0):(i%2===0?-.67:.79)
+   hinge.rotation.x+=(bend-hinge.rotation.x)*Math.min(1,dt*14)
   }
   let surface=-8
   for(const r of roofs)if(Math.abs(p.x-r.x)<r.w/2 && Math.abs(p.z-r.z)<r.d/2 && r.y<=p.y+.005)surface=Math.max(surface,r.y)

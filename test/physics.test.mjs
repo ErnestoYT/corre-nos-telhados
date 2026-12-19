@@ -79,3 +79,21 @@ test('a segunda pista é transitável em todas as mudanças de direção',()=>{
  }
  assert.equal(gate,course.gates.length)
 })
+
+test('as duas pistas novas são alcançáveis usando aceleração e mudanças laterais',()=>{
+ for(const course of courses.slice(2)){
+  const p=runner(course.spawn)
+  let index=0,gate=0
+  for(let i=0;i<2500;i++){
+   const r=course.roofs[index]
+   const jump=index<course.roofs.length-1&&p.grounded&&onRoof(r,p)&&p.z>=r.z+r.d/2-1.25
+   if(jump)index++
+   const diff=course.roofs[index].x-p.x
+   const x=Math.abs(diff)>.85?Math.sign(diff)*Math.SQRT1_2:0
+   step(p,course.roofs,x,x?Math.SQRT1_2:1,jump)
+   if(p.grounded&&gate<course.gates.length&&onRoof(course.roofs[course.gates[gate]],p))gate++
+   if(gate===course.gates.length||p.y< -5)break
+  }
+  assert.equal(gate,course.gates.length,course.name)
+ }
+})

@@ -90,3 +90,4 @@ body.overlay #panel{z-index:2}
 #radio-status:not(:empty){color:#ffdb9c;margin-top:.85rem}
 #dialog>div{flex:1}
 #speaker{display:block;margin-bottom:.22rem;color:#ffcf85;font-size:.75rem;letter-spacing:.12em;text-transform:uppercase}
+.card .series{border-left:2px solid #88d8ce;padding-left:.65rem;color:#b5e3dc}
