@@ -24,3 +24,9 @@
 - Personagens com braços e pernas articulados, texturas fotográficas CC0 e passos e aterrissagens sintetizados de acordo com madeira, metal, jardim e alvenaria. O placar da sala conta vitórias nas revanches.
 - A sequência visual de cinco quadros mostrou que o anel do checkpoint podia competir com a leitura do pouso próximo. A seta no piso agora identifica a próxima plataforma. As cinco capturas foram refeitas na mesma corrida após o ajuste.
 - Build e sete testes automatizados passaram. As duas pistas novas foram concluídas na simulação de física e a corrida final foi concluída no navegador.
+
+## Corta-Chapa
+
+- Novo jogo 2D em `/corta-chapa/`, independente do parkour. Quinze quebra-cabeças de corte, toque, teclado, dica, desfazer, meta ótima por pedido e partidas locais retomáveis.
+- Validados os quinze pedidos com o solucionador e com os botões no Chromium, incluindo toque em viewport de celular, corte inválido, desfazer, fase desbloqueada e retomada depois de recarregar no meio de um pedido.
+- Nenhum pagamento integrado. O projeto está pronto para distribuição estática e offline.

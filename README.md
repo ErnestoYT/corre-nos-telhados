@@ -56,3 +56,12 @@ Depois de sintonizar a Rádio Maré, a corrida final sobe o morro em dez saltos 
 As texturas fotográficas de [telhas de barro](https://polyhaven.com/a/clay_roof_tiles), [concreto gasto](https://polyhaven.com/a/concrete_floor_worn_001) e [madeira](https://polyhaven.com/a/roof_planks) são do Poly Haven, sob CC0. Os modelos do cenário e os sons de passos e aterrissagens foram feitos para o jogo.
 
 Para reproduzir a verificação do capítulo final e gerar cinco imagens consecutivas, sirva o build de diagnóstico e rode `CORRE_SHOTS=/caminho/para/capturas node checks/finale.mjs`. Use `CORRE_RESUME=1 node checks/finale.mjs` para testar retomar a final depois de recarregar.
+
+## Corta-Chapa
+
+O puzzle 2D independente abre em `/corta-chapa/`. São 15 pedidos de oficina com cortes horizontais e verticais, peças a extrair, dica para o próximo corte, desfazer e meta de cortes. Progresso, recordes e cortes do pedido atual são guardados no navegador. Os arquivos estáticos de `public/corta-chapa/` também podem ser abertos offline a partir de `index.html`.
+
+```sh
+node --test test/corta-chapa.test.mjs
+node checks/corta-chapa.mjs
+```
