@@ -82,6 +82,15 @@ try{
  await b.locator('#rematch').tap()
  await until(a,s=>s.active&&!s.finished&&s.gate===0&&s.elapsed<0)
  await until(b,s=>s.active&&!s.finished&&s.gate===0&&s.elapsed<0)
+ for(const page of [b,a]){
+  await page.bringToFront()
+  await until(page,s=>s.elapsed>=0)
+  await page.keyboard.down('KeyW')
+  await run(page,()=>page.keyboard.press('Space'))
+  await page.keyboard.up('KeyW')
+ }
+ assert.equal(await b.locator('#panel h2').innerText(),'CAIO VENCEU')
+ assert.equal(await a.locator('#panel .scores').innerText(),await b.locator('#panel .scores').innerText())
  await b.reload()
  await a.getByText('O outro corredor saiu.',{exact:false}).waitFor()
  assert.equal(await b.evaluate(()=>JSON.parse(localStorage.getItem('ct-prefs')).quality),'Baixo')

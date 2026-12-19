@@ -39,7 +39,7 @@ export class World {
  qualities=1
  blockers:Mesh[]=[]
  constructor(canvas:HTMLCanvasElement){
-  this.engine=new Engine(canvas,true,{stencil:false,preserveDrawingBuffer:false})
+  this.engine=new Engine(canvas,false,{stencil:false,preserveDrawingBuffer:false})
   this.scene=new Scene(this.engine)
   this.scene.clearColor=new Color4(.94,.68,.48,1)
   this.scene.fogMode=Scene.FOGMODE_EXP2

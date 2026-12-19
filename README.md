@@ -25,3 +25,24 @@ Documentação do Render [plano Free](https://render.com/docs/free) e [WebSocket
 
 - Teclado e mouse. WASD ou setas, Espaço para pular, R para reaparecer. Clique no cenário para capturar o mouse e use Esc para liberá-lo.
 - Toque. Analógico à esquerda, arraste à direita para virar e use o botão Pular com outro dedo.
+
+## Testes de navegador
+
+O teste de entrada e movimento usa o build padrão e dois contextos Chromium. Para repetir depois do deploy, defina `GAME_URL` com o endereço HTTPS do Render.
+
+```sh
+node checks/public.mjs
+```
+
+As verificações de corrida e campanha leem posição e estado por uma interface de diagnóstico exclusiva do build de teste. Elas continuam dirigindo pelos controles do jogo.
+
+```sh
+VITE_GAME_CHECKS=1 npx vite build --outDir dist-check
+GAME_DIST=checks PORT=3303 npm start
+# Em outro terminal
+node checks/race.mjs
+node checks/story.mjs
+STORY_ROUTE=safe node checks/story.mjs
+```
+
+Use `CHROMIUM_PATH` se o Chromium estiver instalado em outro caminho.

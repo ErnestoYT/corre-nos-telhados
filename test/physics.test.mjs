@@ -62,3 +62,20 @@ test('corrida do Cinema pode atravessar todas as quinas e pousar nos checkpoints
  }
  assert.equal(gate,course.gates.length)
 })
+
+test('a segunda pista é transitável em todas as mudanças de direção',()=>{
+ const course=courses[1],p=runner(course.spawn)
+ let index=0,gate=0
+ for(let tick=0;tick<1800;tick++){
+  const r=course.roofs[index]
+  const next=course.roofs[index+1]
+  const jump=Boolean(next&&p.grounded&&onRoof(r,p)&&p.z>=r.z+r.d/2-1)
+  if(jump)index++
+  const target=course.roofs[index]
+  const x=Math.max(-.52,Math.min(.52,(target.x-p.x)*.34))
+  step(p,course.roofs,x,Math.sqrt(1-x*x),jump)
+  if(p.grounded&&gate<course.gates.length&&onRoof(course.roofs[course.gates[gate]],p))gate++
+  if(gate===course.gates.length)break
+ }
+ assert.equal(gate,course.gates.length)
+})

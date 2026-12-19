@@ -1,4 +1,5 @@
 import express from 'express'
+import compression from 'compression'
 import {createServer} from 'node:http'
 import {randomInt} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
@@ -7,8 +8,11 @@ import {courses,checkpoint,onRoof} from './src/tracks.mjs'
 const app=express()
 const http=createServer(app)
 const io=new Server(http,{maxHttpBufferSize:4096})
+const dist=new URL(process.env.GAME_DIST==='checks'?'./dist-check/':'./dist/',import.meta.url)
+app.use(compression())
 app.get('/saude',(_req,res)=>res.json({ok:true}))
-app.use(express.static(fileURLToPath(new URL(process.env.GAME_DIST==='checks'?'./dist-check/':'./dist/',import.meta.url))))
+app.use('/assets',express.static(fileURLToPath(new URL('assets/',dist)),{immutable:true,maxAge:'1y'}))
+app.use(express.static(fileURLToPath(dist)))
 const rooms=new Map()
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const maxIdle=30*60_000
@@ -66,8 +70,8 @@ io.on('connection',socket=>{
  socket.on('disconnect',()=>leave(socket))
  socket.on('track',track=>{
   const room=rooms.get(socket.data.code)
-  if(!room || room.host!==socket.id || room.phase!=='lobby' || !courses[track])return
-  room.track=Number(track)
+  if(!room || room.host!==socket.id || room.phase!=='lobby' || !Number.isInteger(track) || !courses[track])return
+  room.track=track
   for(const p of players(room))p.ready=false
   broadcast(room)
  })
