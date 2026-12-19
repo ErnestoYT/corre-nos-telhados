@@ -1,6 +1,8 @@
 # Corre nos Telhados
 
-Parkour em terceira pessoa para navegador. O cliente usa TypeScript e Babylon.js. O mesmo processo Node serve os arquivos do jogo e o Socket.IO. As salas expiram após 30 minutos sem atividade e ficam na memória do processo. Histórias, recordes e configurações ficam no navegador.
+Parkour em terceira pessoa para navegador. O cliente usa TypeScript e Babylon.js. O mesmo processo Node serve os arquivos do jogo e o Socket.IO. As salas expiram após 30 minutos sem atividade e ficam na memória do processo. O progresso da história, os recordes e as configurações ficam no navegador.
+
+Na campanha da Rádio Maré, pegue o rádio da marquise, religue o repetidor e coloque a transmissão no ar. O navegador salva o último checkpoint, inclusive se você sair antes de usar um equipamento ou de escolher a frequência final.
 
 ## Rodar localmente
 

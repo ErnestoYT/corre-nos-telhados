@@ -8,3 +8,11 @@
 - O teste de fumaça do build de produção confirmou o salto dos dois adversários em WebSocket local. O deploy no Render precisa ser iniciado na conta do usuário. Depois, executar `checks/public.mjs` no endereço público.
 - Quinta rodada. A revanche foi disputada até a chegada pelos dois perfis. No salto do checkpoint central, com vários prédios visíveis, o Chromium/SwiftShader em qualidade Baixo mediu 9 FPS em janela ultrawide 2560 × 1080 (render interno 1241 × 523) e 29 FPS em emulação móvel 800 × 380 (render interno 640 × 304). Uma amostra de aproximadamente 1,35 s por formato. As metas de 60 FPS no Ryzen/Vega e 30 FPS estáveis em Android físico continuam sem verificação.
 - O build de produção passou nos seis testes automatizados. O servidor comprime os recursos no primeiro acesso e usa cache longo em arquivos com nome versionado.
+
+## Atualização Rádio Maré
+
+- Campanha reescrita em três capítulos com ações para pegar o rádio, ligar o repetidor e religar a torre. O final exige sintonizar a frequência certa.
+- O salvamento guarda o checkpoint e a ação pendente. O trecho da central foi testado fechando e reabrindo a página antes de sintonizar. Os checkpoints em andamento da edição anterior continuam válidos. Quem já terminou a missão antiga pode começar a campanha da Rádio Maré.
+- Bairro atualizado com coberturas de telha e madeira, sacadas, janelas, iluminação de rua e silhueta dos morros. Personagens receberam novos modelos de membros e som de passos.
+- As duas rotas da campanha foram concluídas em Chromium. O teste de física e de protocolo passou com seis casos.
+- Dois clientes Chromium concluíram a corrida e a revanche locais após a mudança do cenário. Também foram verificados queda, desconexão e ajuste dos gráficos em corrida.

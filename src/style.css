@@ -85,5 +85,8 @@ body.overlay #panel{z-index:2}
 #hud{z-index:1}
 #panel{z-index:2}
 #dialog{z-index:3}
-#photo{width:clamp(92px,26vw,210px);height:auto;border-radius:3px}
-@media(max-width:530px) and (orientation:portrait){#dialog{flex-wrap:wrap}#photo{width:120px}#dialog p{flex-basis:55%}}
+@media(max-width:530px) and (orientation:portrait){#dialog{flex-wrap:wrap}#dialog p{flex-basis:55%}}
+.dial button{flex:1;min-width:6.4rem;text-align:center;font-variant-numeric:tabular-nums;font-weight:800;color:#9eebda}
+#radio-status:not(:empty){color:#ffdb9c;margin-top:.85rem}
+#dialog>div{flex:1}
+#speaker{display:block;margin-bottom:.22rem;color:#ffcf85;font-size:.75rem;letter-spacing:.12em;text-transform:uppercase}

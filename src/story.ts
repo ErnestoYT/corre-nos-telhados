@@ -13,18 +13,24 @@ const c = [
  roof(0,99,10,9,4),roof(0,111,11,9,4.55),roof(0,124,15,13,5.2,'cinema')
 ]
 export const chapters = [
- {title:'A primeira foto', roofs:a, gates:[1,3], spawn:[0,0,-2],
-  opening:['Lia: A ventania arrancou as páginas do álbum! Olha, uma caiu na marquise à frente.','Caio: Pega embalo, pula e mira na faixa clara do outro lado. O cinema precisa dessas fotos hoje.'],
-  found:['Lia: Na foto da Dona Nair, a caixa-d’água é azul. As outras ainda eram de metal naquela época.','Caio: É a mesma caixa atrás das antenas! Vamos por cima.']},
- {title:'A caixa-d’água azul', roofs:[...a,...b], gates:[5,9], spawn:[0,1.05,36],
-  opening:['Caio: A caixa azul ainda fica acima das antenas. De lá dá pra ver onde a página caiu.'],
-  found:['Lia: O Seu Dito montou essas passarelas com tábuas do cinema. À esquerda, dá pra contornar. Em frente, só com bastante embalo.']},
- {title:'A última sessão', roofs:[...a,...b,...c], gates:[11,12], spawn:[0,3.45,87],
-  opening:['Lia: A última foto está perto da cabine. Daqui já dá pra ver a marquise por onde começamos.'],
-  found:['Caio: O Seu Dito e a Dona Nair estão juntos na foto. Vem, a cabine fica logo adiante.']}
+ {title:'O sinal caiu', roofs:a, gates:[1,3], spawn:[0,0,-2],
+  objectives:['Vá até a marquise da rádio','Leve o rádio à passarela'],
+  opening:['Caio · Central pra Lia, câmbio. A Rádio Maré saiu do ar bem no dia da corrida. Sem o sinal, ninguém sabe por onde largar.','Lia · Eu vou pelos telhados. Deixa o rádio reserva na marquise.'],
+  interaction:'Pegar rádio', prompt:'O rádio reserva está na marquise. A bateria ainda está carregada.',
+  found:['Lia · Peguei o rádio. Tem um adesivo no fundo: MARÉ FM • 87,5. Se a torre perdeu a sintonia, já sabemos o canal.']},
+ {title:'Acima do chiado', roofs:[...a,...b], gates:[5,9], spawn:[0,1.05,36],
+  objectives:['Alcance o repetidor da caixa azul','Atravesse até o prédio da torre'],
+  opening:['Caio · Seu rádio chegou fraquinho. Tenta o repetidor da caixa azul, acima das antenas.'],
+  interaction:'Ligar repetidor', prompt:'O repetidor está desligado. Reconecte a caixa azul à Rádio Maré.',
+  found:['Lia · Repetidor ligado. Daqui dá pra ver a torre. Vou pela passarela da esquerda ou salto direto com embalo.']},
+ {title:'A Maré no ar', roofs:[...a,...b,...c], gates:[11,12], spawn:[0,3.45,87],
+  objectives:['Passe pelo terraço da torre','Chegue à central de transmissão'],
+  opening:['Caio · Tô te ouvindo! A central fica no alto do cinema. O pessoal já encheu a praça.'],
+  interaction:'Religar energia', prompt:'O quadro de energia da torre está aberto. Ligue a transmissão.',
+  found:['Lia · Energia ligada. Falta chegar à central e sintonizar a rádio.']},
 ]
+export const frequency='87,5'
 export const ending=[
- 'Caio: Lá embaixo, a primeira foto está projetada na parede do cinema.',
- 'Lia: Agora entendi. A caixa azul servia de sinal. Quando acendiam a luz ali, o bairro sabia que ia ter sessão.',
- 'Caio: Hoje a luz voltou. E o bairro inteiro veio assistir.'
+ 'Lia · Aqui é a Rádio Maré. A transmissão voltou. Quem tá na praça, olha pra torre!',
+ 'Caio · Tô vendo a luz! Corredores, alinhem na marquise. Três, dois, um… valendo!'
 ]

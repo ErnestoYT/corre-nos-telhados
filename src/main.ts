@@ -13,7 +13,7 @@ type Mode='story'|'training'|'online'
 type Person={id:string;name:string;color:number;ready:boolean;time:number|null;gate:number}
 type Room={code:string;track:number;host:string;start:number;round:number;phase:'lobby'|'race'|'results';message?:string;players:Person[]}
 type Remote={x:number;y:number;z:number;facing:number;grounded:boolean;reset:boolean;color:number;round:number}
-type Progress={chapter:number;gate:number;complete:boolean}
+type Progress={chapter:number;gate:number;complete:boolean;version?:number;pending?:boolean}
 const app=document.querySelector<HTMLDivElement>('#app')!
 app.innerHTML=`
  <canvas id="world" aria-label="Bairro em 3D"></canvas>
@@ -24,7 +24,7 @@ app.innerHTML=`
  <div class="tools"><button id="again" aria-label="Voltar ao checkpoint" title="Voltar ao checkpoint">↻</button><button id="gear" aria-label="Configurações" title="Configurações">⚙</button></div></aside>
  <div id="fps" hidden></div><div id="countdown" aria-live="polite"></div>
  <div id="touch" hidden><div id="look"></div><div id="stick" aria-label="Analógico virtual"><i></i></div><button id="jump" aria-label="Pular">↑<small>PULAR</small></button></div>
- <div id="dialog" hidden><canvas id="photo" width="640" height="384" aria-label="Fotografia do álbum" hidden></canvas><p></p><button>Avançar <span>↵</span></button></div>
+ <div id="dialog" hidden><div><strong id="speaker" hidden></strong><p></p></div><button>Avançar <span>↵</span></button></div>
  <div id="notice" role="status"></div>`
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id)! as T
 const panel=el('panel'),canvas=el<HTMLCanvasElement>('world'),touch=el('touch')
@@ -33,7 +33,8 @@ const set=(key:string,value:unknown)=>{try{localStorage.setItem(key,JSON.stringi
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
 const invite=(new URLSearchParams(location.search).get('sala')??'').slice(0,5).toUpperCase()
 const prefs=get('ct-prefs',{quality:'auto',controls:'auto',fps:false})
-let progress=get<Progress>('ct-story',{chapter:0,gate:0,complete:false})
+let progress=get<Progress>('ct-story',{chapter:0,gate:0,complete:false,version:2})
+let story:typeof import('./story')|undefined
 let world:World
 try{world=new World(canvas)}catch{
  panel.innerHTML='<section class="card"><h1>O bairro precisa de WebGL</h1><p>Ative a aceleração gráfica do navegador e tente abrir o jogo de novo.</p></section>'
@@ -77,7 +78,7 @@ function selectQuality(){
 selectQuality()
 world.rebuild(track.roofs)
 world.pose(world.player,p,track.roofs,0)
-world.follow(p,0,.43,1,true)
+world.follow(p,-.26,.48,1,true)
 world.target(track.roofs[2])
 const clockFormat=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false})
 const elapsed=(ms:number)=>clockFormat.format(ms/1000)+' s'
@@ -126,8 +127,8 @@ function home(){
  el('dialog').hidden=true;dialog=[];dialogDone=undefined
  el('hud').hidden=true;el('countdown').textContent=''
  show(`<section class="home-card"><div class="kicker"><i></i> PARKOUR NO BAIRRO</div>
- <h1>Corre nos<br><em>Telhados</em></h1><p>Das varandas à cabine do cinema, o caminho passa por cima.</p>
- <nav><button class="primary" id="story">${progress.chapter||progress.gate||progress.complete?'Continuar história':'Modo história'} <span>↑</span></button>
+ <h1>Corre nos<br><em>Telhados</em></h1><p>Corra pelo bairro, salte entre telhados e devolva o sinal à Rádio Maré.</p>
+ <nav><button class="primary" id="story">${progress.complete&&progress.version!==2?'Nova história':progress.chapter||progress.gate||progress.complete?'Continuar história':'Modo história'} <span>↑</span></button>
  <button id="online">Corrida online <span>⇄</span></button><button id="train">Treino <span>→</span></button>
  <button id="settings">Configurações <span>⚙</span></button></nav></section>
  <div class="menu-note"><span>WASD / SETAS &nbsp; MOVER</span><span>ESPAÇO &nbsp; PULAR</span></div>`,'home')
@@ -226,6 +227,7 @@ socket.on('room',(next:Room)=>{
 function settings(returnTo:()=>void){
  leavePointer()
  modal=true;back=returnTo;keys.clear();jump=false;joyX=joyY=0
+ el('dialog').hidden=true
  const option=(v:string,label:string)=>`<option value="${v}">${label}</option>`
  show(wrap('Configurações',`
  <label>Controles<select id="control-choice">${option('auto','Automático')}${option('keyboard','Teclado e mouse')}${option('touch','Toque')}</select></label>
@@ -246,7 +248,7 @@ function settings(returnTo:()=>void){
  button('close-settings',closeSettings);if(active)button('exit-race',home)
  refresh()
 }
-function closeSettings(){modal=false;back()}
+function closeSettings(){modal=false;back();el('dialog').hidden=!dialog.length}
 function refresh(){
  const label=(prefs.quality==='auto'?'Automático · ':'')+labels[quality]
  const settingsLabel=document.getElementById('quality-use')
@@ -283,64 +285,92 @@ function updateTarget(){
  const task=el('task')
  if(mode==='story'){
   const c=progress.chapter
-  const actions=[['Recupere a foto na marquise','Siga até a passarela'],['Chegue à caixa-d’água azul','Recupere a página depois das passarelas'],['Encontre a última foto','Leve o álbum à cabine']]
-  task.innerHTML=`<small>CAPÍTULO ${c+1} / 3</small><strong>${actions[c]?.[gate]??'Sessão do bairro'}</strong>`
+  const chapter=story?.chapters[c]
+  task.innerHTML=`<small>CAPÍTULO ${c+1} · ${chapter?.title??''}</small><strong>${chapter?.objectives[gate]??(progress.complete?'Rádio Maré no ar':'Sintonize a Rádio Maré')}</strong>`
  }else task.innerHTML=`<small>${mode==='online'?'CORRIDA ONLINE':'TREINO'}</small><strong>${track.name}</strong>`
 }
-function saveStory(){set('ct-story',progress)}
+function saveStory(){set('ct-story',{...progress,version:2})}
 async function loadStory(){
- if(!progress||!Number.isInteger(progress.chapter)||!Number.isInteger(progress.gate)||progress.chapter<0||progress.chapter>2||progress.gate<0||progress.gate>1)progress={chapter:0,gate:0,complete:false}
- const {chapters,ending}=await import('./story')
- const chapter=chapters[progress.chapter]
+ if(!progress||!Number.isInteger(progress.chapter)||!Number.isInteger(progress.gate)||progress.chapter<0||progress.chapter>2||progress.gate<0||progress.gate>(progress.chapter===2?2:1))progress={chapter:0,gate:0,complete:false}
+ if(progress.complete&&progress.version!==2)progress={chapter:0,gate:0,complete:false,version:2}
+ story??=await import('./story')
+ const chapter=story.chapters[progress.chapter]
  route=progress.chapter
- begin({name:chapter.title,...chapter},'story',progress.gate,performance.now())
- if(progress.complete){finished=true;gate=track.gates.length;spawn(false);updateTarget();showEnding(ending);return}
- if(progress.gate===0)lines(chapter.opening)
+ begin({name:chapter.title,...chapter},'story',progress.complete?2:progress.gate,performance.now())
+ if(progress.complete){showEnding();return}
+ if(progress.gate===2){radioConsole();return}
+ world.radioMarker(track.roofs[track.gates[0]],progress.chapter,progress.gate===1&&!progress.pending)
+ if(progress.pending)storyAction()
+ else if(progress.gate===0)lines(chapter.opening)
 }
-function lines(next:string[],done?:()=>void,photo?:number){
+const dialogButton=el('dialog').querySelector<HTMLButtonElement>('button')!
+function lines(next:string[],done?:()=>void,label='Avançar'){
  dialog=[...next];dialogDone=done;leavePointer();keys.clear();jump=false
  el('dialog').hidden=false
- const picture=el<HTMLCanvasElement>('photo')
- picture.hidden=true
- if(photo!==undefined)void import('./photos').then(({drawPhoto})=>{
-  if(el('dialog').hidden || dialogDone!==done)return
-  const context=picture.getContext('2d')
-  if(context){drawPhoto(context,photo);picture.hidden=false}
- })
- el('dialog').querySelector('p')!.textContent=dialog[0]
+ dialogButton.textContent=label
+ writeDialogLine(dialog[0])
  updateTouch()
+}
+function writeDialogLine(line:string){
+ const [name,...rest]=line.split(' · ')
+ const speaker=el('speaker')
+ speaker.hidden=!rest.length;speaker.textContent=rest.length?name:''
+ el('dialog').querySelector('p')!.textContent=rest.length?rest.join(' · '):line
 }
 function advance(){
  if(!dialog.length)return
  dialog.shift()
- if(dialog.length){el('dialog').querySelector('p')!.textContent=dialog[0];return}
+ if(dialog.length){writeDialogLine(dialog[0]);return}
  el('dialog').hidden=true
  const cb=dialogDone;dialogDone=undefined;cb?.();updateTouch()
 }
-el('dialog').querySelector('button')!.onclick=advance
+dialogButton.onclick=advance
+function storyAction(){
+ if(!story)return
+ const chapter=story.chapters[progress.chapter]
+ lines([chapter.prompt],()=>{
+  progress.pending=false;saveStory()
+  world.activateRadio()
+  sound()
+  lines(chapter.found)
+ },chapter.interaction)
+}
 async function storyGate(){
- const {chapters,ending}=await import('./story')
+ if(!story)return
  if(gate===1){
-  progress.gate=1;saveStory()
-  lines(chapters[progress.chapter].found,undefined,progress.chapter)
+  progress.gate=1;progress.pending=true;saveStory()
+  storyAction()
  }else if(progress.chapter<2){
   progress.chapter++;progress.gate=0;saveStory()
   await loadStory()
  }else{
-  progress.complete=true;progress.gate=0;saveStory()
-  showEnding(ending)
+  progress.gate=2;saveStory();radioConsole()
  }
 }
-function showEnding(ending:string[]){
+function radioConsole(){
+ if(!story)return
+ finished=true;leavePointer();keys.clear();updateTouch()
+ show(wrap('Central de transmissão',`<p>O transmissor está ligado. Em qual frequência você coloca a Rádio Maré?</p>
+  <div class="row dial"><button id="freq-low">85,1 FM</button><button id="freq-main">87,5 FM</button><button id="freq-high">91,3 FM</button></div>
+  <p id="radio-status" role="status"></p><details><summary>Conferir o rádio da marquise</summary><p>Adesivo no rádio reserva · MARÉ FM ${story.frequency}</p></details>`))
+ for(const [id,frequency] of [['freq-low','85,1'],['freq-main','87,5'],['freq-high','91,3']]){
+  button(id,()=>{
+   if(frequency!==story?.frequency){el('radio-status').textContent='Só chiado. Tente outra frequência.';return}
+   progress.complete=true;progress.version=2;saveStory();hide();showEnding()
+  })
+ }
+}
+function showEnding(){
+ if(!story)return
  finished=true
- updateTouch()
- void import('./photos').then(({drawPhoto})=>world.projection(ctx=>drawPhoto(ctx,0),130.23))
- lines(ending,()=>{
+ updateTarget();updateTouch()
+ world.broadcastLights()
+ lines(story.ending,()=>{
   active=false;el('hud').hidden=true
-  show(wrap('A sessão começou',`<p>O álbum voltou ao bairro. Na parede do cinema, as fotos juntam as duas gerações.</p>
+  show(wrap('Rádio Maré no ar',`<p>87,5 FM voltou a transmitir e a corrida do bairro largou.</p>
    <div class="row"><button class="primary" id="home">Menu principal</button><button id="replay">Recomeçar história</button></div>`))
   button('home',home)
-  button('replay',()=>{progress={chapter:0,gate:0,complete:false};saveStory();void loadStory()})
+  button('replay',()=>{progress={chapter:0,gate:0,complete:false,version:2};saveStory();void loadStory()})
  })
 }
 function results(){
@@ -405,13 +435,33 @@ addEventListener('resize',()=>world.setQuality(quality))
 button('again',()=>{if(!finished)spawn()})
 button('gear',()=>settings(()=>{if(room?.phase==='results')results();else if(active)hide();else home()}))
 let audio:AudioContext|undefined
-function sound(landing:boolean){
+let footstep:AudioBuffer|undefined
+let nextFootfall=0
+function rooftopStep(landed=false){
+ if(!audio||audio.state!=='running')return
+ if(!footstep){
+  const count=Math.floor(audio.sampleRate*.085)
+  footstep=audio.createBuffer(1,count,audio.sampleRate)
+  const samples=footstep.getChannelData(0)
+  let low=0
+  for(let i=0;i<count;i++){
+   low=(low*2+(Math.random()*2-1))/3
+   samples[i]=low*(1-i/count)**3
+  }
+ }
+ const source=audio.createBufferSource(),gain=audio.createGain()
+ source.buffer=footstep
+ source.playbackRate.value=(landed?.83:1.19)+Math.random()*.17
+ gain.gain.value=landed?.14:.07
+ source.connect(gain).connect(audio.destination);source.start()
+}
+function sound(){
  try{
   audio??=new AudioContext()
   if(audio.state!=='running')return
   const osc=audio.createOscillator(),volume=audio.createGain(),now=audio.currentTime
-  osc.type=landing?'triangle':'sine';osc.frequency.setValueAtTime(landing?94:510,now)
-  osc.frequency.exponentialRampToValueAtTime(landing?43:780,now+.12)
+  osc.type='sine';osc.frequency.setValueAtTime(510,now)
+  osc.frequency.exponentialRampToValueAtTime(780,now+.12)
   volume.gain.setValueAtTime(.045,now);volume.gain.exponentialRampToValueAtTime(.001,now+.14)
   osc.connect(volume).connect(audio.destination);osc.start();osc.stop(now+.15)
  }catch{}
@@ -428,7 +478,7 @@ world.engine.runRenderLoop(()=>{
   const time=raceNow()-started
   const me=onlineMe()
   const color=me?.color??0
-  if(localColor!==color){localColor=color;world.player.body.material=world.mat(color===0?'#F9BE56':'#49D8DF')}
+  if(localColor!==color){localColor=color;for(const part of world.player.jacket)part.material=world.mat(color===0?'#F9BE56':'#49D8DF')}
   el('countdown').textContent=time<0?String(Math.min(3,Math.ceil(-time/1000))):time<650&&!finished&&mode!=='story'?'VAI!':''
   el('timer').textContent=mode==='story'?'':elapsed(finished?finalTime:Math.max(0,time))
   el('counter').textContent=finished&&mode==='online'&&room?.phase==='race'?'Acompanhando o adversário':gate+' / '+track.gates.length
@@ -443,10 +493,12 @@ world.engine.runRenderLoop(()=>{
    while(accumulator>=stepTime){
     accumulator-=stepTime
     step(p,track.roofs,dx,dz,jump&&!modal);jump=false
-    if(p.landed)sound(true)
+    if(p.landed){
+     rooftopStep(true);nextFootfall=now+140
+    }
     if(p.y< -5){spawn();break}
     if(mode!=='online'&&p.grounded&&gate<track.gates.length&&onRoof(track.roofs[track.gates[gate]],p)){
-     gate++;updateTarget();sound(false)
+     gate++;updateTarget();sound()
      if(mode==='story'){void storyGate();break}
      if(gate===track.gates.length){finalTime=time;results();break}
     }
@@ -461,9 +513,12 @@ world.engine.runRenderLoop(()=>{
    const moving=Math.hypot(remote.x-displayed.x,remote.z-displayed.z)>.07
    displayed.x+=(remote.x-displayed.x)*mix;displayed.y+=(remote.y-displayed.y)*mix;displayed.z+=(remote.z-displayed.z)*mix
    displayed.facing=remote.facing;displayed.grounded=remote.grounded
-   if(rivalColor!==remote.color){rivalColor=remote.color;world.rival.body.material=world.mat(rivalColor===0?'#F9BE56':'#49D8DF')}
+   if(rivalColor!==remote.color){rivalColor=remote.color;for(const part of world.rival.jacket)part.material=world.mat(rivalColor===0?'#F9BE56':'#49D8DF')}
    world.rival.root.setEnabled(true);world.rival.ground.setEnabled(true)
    world.pose(world.rival,displayed,track.roofs,dt,moving)
+  }
+  if(!finished&&!modal&&!dialog.length&&p.grounded&&Math.hypot(p.vx,p.vz)>2&&now>=nextFootfall){
+   rooftopStep();nextFootfall=now+265
   }
   world.pose(world.player,p,track.roofs,dt)
   const spectator=finished&&mode==='online'&&displayed

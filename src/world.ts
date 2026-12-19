@@ -6,6 +6,7 @@ import {UniversalCamera} from '@babylonjs/core/Cameras/universalCamera'
 import {Mesh} from '@babylonjs/core/Meshes/mesh'
 import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import {CreateCylinder} from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
+import {CreateGround} from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import {CreateDisc} from '@babylonjs/core/Meshes/Builders/discBuilder'
 import {CreatePlane} from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import {CreateSphere} from '@babylonjs/core/Meshes/Builders/sphereBuilder'
@@ -22,8 +23,8 @@ import {roof} from './tracks.mjs'
 
 type Roof=ReturnType<typeof roof>
 type Pose={x:number;y:number;z:number;facing:number;grounded:boolean;vx?:number;vz?:number}
-const palette=['#C97F67','#D9AD72','#8FAB9D','#B88880','#C8B798']
-const shades=['#9D4836','#AD5843','#BE6950','#A45443']
+const palette=['#B65C4B','#B59463','#69928B','#AE7482','#D1B589','#7585A1']
+const shades=['#8D493E','#9C5443','#A25D47','#854A40']
 export class World {
  engine:Engine
  scene:Scene
@@ -34,25 +35,25 @@ export class World {
  rival:ReturnType<World['avatar']>
  level:TransformNode
  marker:TransformNode
- projectors:Mesh[]=[]
  materials=new Map<string,StandardMaterial>()
  qualities=1
  blockers:Mesh[]=[]
+ radioLed?:Mesh
  constructor(canvas:HTMLCanvasElement){
   this.engine=new Engine(canvas,false,{stencil:false,preserveDrawingBuffer:false})
   this.scene=new Scene(this.engine)
   this.scene.clearColor=new Color4(.94,.68,.48,1)
   this.scene.fogMode=Scene.FOGMODE_EXP2
-  this.scene.fogDensity=.009
-  this.scene.fogColor=new Color3(.94,.68,.48)
+  this.scene.fogDensity=.008
+  this.scene.fogColor=new Color3(.79,.59,.52)
   this.scene.skipPointerMovePicking=true
   this.camera=new UniversalCamera('Câmera',new Vector3(0,5,-10),this.scene)
   this.camera.minZ=.12;this.camera.maxZ=215;this.camera.fov=.92
   const sky=new HemisphericLight('Céu',new Vector3(.25,1,.1),this.scene)
-  sky.intensity=.92;sky.groundColor=new Color3(.31,.38,.47)
+  sky.intensity=.8;sky.diffuse=new Color3(.94,.93,1);sky.groundColor=new Color3(.39,.43,.54)
   this.sun=new DirectionalLight('Sol',new Vector3(.62,-.68,.39),this.scene)
   this.sun.position.set(-25,35,-25)
-  this.sun.intensity=1.05;this.sun.diffuse=new Color3(1,.81,.61)
+  this.sun.intensity=.92;this.sun.diffuse=new Color3(1,.81,.61)
   this.sun.autoCalcShadowZBounds=true
   this.shadow=new ShadowGenerator(1024,this.sun)
   this.shadow.usePercentageCloserFiltering=true
@@ -84,17 +85,29 @@ export class World {
  }
  avatar(color:string,name:string){
   const root=new TransformNode(name,this.scene)
-  const body=this.box('Casaco',0,1.07,0,.53,.62,.34,color,root)
+  const body=CreateCylinder('Jaqueta',{diameterTop:.57,diameterBottom:.39,height:.59,tessellation:8},this.scene)
+  body.parent=root;body.position.set(0,1.08,0);body.scaling.z=.68
+  body.isPickable=false;body.material=this.mat(color)
+  const jacket:Mesh[]=[body]
   this.box('Mochila',0,1.12,-.21,.38,.46,.17,'#253343',root)
-  this.box('Cabeça',0,1.58,0,.32,.35,.31,'#A96549',root)
-  this.box('Cabelo',0,1.74,-.025,.35,.14,.34,'#2E2430',root)
+  this.ball('Cabeça',0,1.57,0,.34,.38,.33,'#A96549',root)
+  this.ball('Cabelo',0,1.7,-.035,.37,.22,.37,'#2E2430',root)
+  this.box('Faixa refletiva da mochila',0,1.07,-.307,.29,.047,.035,'#F5D883',root,true)
   const limbs:TransformNode[]=[]
   for(const x of [-1,1]){
    for(const arm of [true,false]){
     const joint=new TransformNode('Articulação',this.scene)
     joint.parent=root;joint.position.set(x*(arm?.35:.15),arm?1.31:.79,0)
-    this.box('Membro',0,arm?-.22:-.35,0,arm?.15:.21,arm?.49:.63,.2,arm?color:'#243747',joint)
-    if(!arm)this.box('Tênis',0,-.68,.045,.22,.12,.31,'#F9EFDD',joint)
+    const limb=CreateCylinder('Membro',{diameterTop:arm?.2:.26,diameterBottom:arm?.14:.18,height:arm?.42:.62,tessellation:7},this.scene)
+    limb.parent=joint;limb.position.y=arm?-.19:-.34
+    limb.material=this.mat(arm?color:'#243747');limb.isPickable=false
+    if(arm){
+     jacket.push(limb)
+     this.ball('Mão',0,-.41,0,.15,.15,.15,'#A96549',joint)
+    }else{
+     this.box('Tênis',0,-.67,.065,.22,.13,.33,'#EFE2C9',joint)
+     this.box('Solado',0,-.74,.065,.23,.055,.34,'#56616B',joint)
+    }
     limbs.push(joint)
    }
   }
@@ -103,14 +116,27 @@ export class World {
   ground.rotation.x=Math.PI/2
   ground.material=this.mat('#54382F')
   ground.visibility=.37;ground.isPickable=false
-  return {root,limbs,ground,body,phase:0}
+  return {root,limbs,ground,jacket,phase:0}
  }
  rebuild(roofs:Roof[], route=0){
   this.level.dispose(false,false)
   this.level=new TransformNode('Bairro',this.scene)
-  this.blockers=[];this.projectors=[]
+  this.blockers=[];this.radioLed=undefined
   const maxZ=Math.max(...roofs.map(r=>r.z))
-  this.box('Rua',0,-8.4,maxZ/2,200,.75,maxZ+135,'#74696A')
+  this.sky(maxZ)
+  this.box('Rua',0,-8.4,maxZ/2,200,.75,maxZ+135,'#766D6A')
+  for(const side of [-1,1]){
+   const x=side===-1?-10:12
+   this.box('Calçada',x-3,-7.93,maxZ/2,1.3,.14,maxZ+75,'#A49686')
+   this.box('Calçada',x+3,-7.93,maxZ/2,1.3,.14,maxZ+75,'#A49686')
+   for(let z=-12;z<maxZ+18;z+=21){
+    this.box('Poste',x+2.63,-5.45,z,.12,4.9,.12,'#514F52')
+    this.box('Luminária',x+2.23,-3.05,z,.9,.12,.19,'#E6BA76',undefined,true)
+    if(z%2===0)this.tree(x-3.1,-7.9,z+3.1)
+    this.box('Carro estacionado',x-1.5,-7.61,z+6,1.48,.64,2.9,side===1?'#537884':'#AD664D')
+    this.box('Vidro do carro',x-1.5,-7.15,z+6.2,1.28,.39,1.48,'#51576C')
+   }
+  }
   this.box('Asfalto',-10,-7.99,maxZ/2,5,.08,maxZ+70,'#514E58')
   this.box('Asfalto',12,-7.99,maxZ/2,5,.08,maxZ+70,'#514E58')
   for(let z=-33;z<maxZ+37;z+=12){
@@ -129,7 +155,32 @@ export class World {
    const playable=i<roofs.length
    const building=this.box('Fachada',r.x,(r.y-8)/2,r.z,r.w-.08,r.y+8,r.d-.08,palette[(i+route)%palette.length])
    if(playable){building.isPickable=true;this.blockers.push(building)}
+   const skirtingY=r.y-2.55
+   if(playable || i%2===0){
+    this.box('Friso de fachada',r.x,skirtingY,r.z,r.w+.04,.18,r.d+.04,'#A79588')
+    this.box('Sombra do beiral',r.x,r.y-.54,r.z,r.w-.01,.25,r.d-.01,'#70616B')
+   }
    this.box('Laje',r.x,r.y-.14,r.z,r.w,.28,r.d,r.kind==='walk'?'#997A60':shades[i%shades.length]).receiveShadows=true
+   this.box('Beiral',r.x,r.y-.33,r.z,r.w+.15,.12,r.d+.15,'#53464B')
+   if(playable){
+    const floor=CreateGround('Cobertura', {width:r.w-.08,height:r.d-.08},this.scene)
+    floor.parent=this.level;floor.position.set(r.x,r.y+.002,r.z)
+    floor.material=this.roofMaterial(r.kind==='walk'?'walk':i%2?'tile':'slab')
+    floor.isPickable=false;floor.receiveShadows=true
+    for(const side of [-1,1]){
+     const innerX=r.x+side*(r.w/2+.15)
+     if(r.kind!=='walk'&&i%3!==0){
+      for(const turn of [-1,1]){
+       const anchorZ=r.z+turn*r.d*.27
+       this.box('Mureta lateral',innerX,r.y+.25,anchorZ,.21,.5,r.d*.27,'#BD9980')
+       this.box('Capa da mureta',innerX,r.y+.52,anchorZ,.29,.10,r.d*.28,'#E5BC92')
+      }
+     }
+    }
+   }else{
+    this.box('Casa de escada',r.x+.7,r.y+.37,r.z+.5,2,.8,2.4,palette[(i+2)%palette.length])
+    this.box('Topo da escada',r.x+.7,r.y+.79,r.z+.5,2.2,.16,2.6,shades[(i+2)%shades.length])
+   }
    if(playable){
     for(const side of [-1,1]){
      this.box('Borda de pouso',r.x,r.y+.005,r.z+side*(r.d/2-.25),r.w-.25,.012,.34,'#FAD58D',undefined,true)
@@ -140,11 +191,31 @@ export class World {
     }
     if(r.kind==='tank')this.tank(r.x+3,r.y,r.z+1)
    }else if(i%4===0)this.tank(r.x,r.y,r.z)
-   if(playable || i%3===0){
-    for(let j=0;j<3;j++){
-     const x=r.x+(j-1)*r.w*.28
-     this.box('Janela',x,r.y-1.6,r.z-r.d/2-.012,.93,1.04,.09,'#3D4D5D')
-     this.box('Peitoril',x,r.y-2.18,r.z-r.d/2-.12,1.12,.15,.30,'#F2D3A1')
+   if(playable || i%2===0){
+    for(let row=0;row<(playable?2:1);row++){
+     const y=r.y-1.3-row*2.65
+     for(let j=0;j<3;j++){
+      const x=r.x+(j-1)*r.w*.28
+      const z=r.z-r.d/2-.017
+      this.box('Moldura',x,y,z,1.15,1.28,.13,'#D2BCA0')
+      this.box('Vidraça',x,y,z-.078,.91,1.03,.04,(i+j+row)%5===0?'#D6A663':'#42546A')
+      this.box('Caixilho',x,y,z-.114,.05,1.03,.026,'#806B61')
+      this.box('Peitoril',x,y-.63,z-.14,1.24,.13,.33,'#D2BCA0')
+      if(j===1&&i%3===0){
+       this.box('Sacada',x,y-.79,z-.48,1.78,.17,.93,'#D2BCA0')
+       this.box('Guarda-corpo',x,y-.34,z-.91,1.7,.62,.07,'#5D5C69')
+       this.box('Vaso',x+.45,y-.52,z-.68,.31,.42,.33,'#A65444')
+       this.ball('Folhagem',x+.45,y-.21,z-.68,.54,.47,.5,'#5D8063')
+      }
+     }
+    }
+    for(const side of [-1,1]){
+     const x=r.x+side*(r.w/2+.01)
+     for(let j=0;j<2;j++){
+      const z=r.z+(j-.5)*r.d*.43
+      this.box('Janela lateral',x,r.y-1.52,z,.08,1.22,1.21,'#4D5B6B')
+      this.box('Peitoril lateral',x+side*.11,r.y-2.2,z,.31,.12,1.32,'#D2BCA0')
+     }
     }
    }
    if(playable && i%3===1){
@@ -156,13 +227,16 @@ export class World {
     this.box('Roupa',x,r.y+.74,r.z+1.7,.045,.46,.56,'#629BA1')
    }
    if(r.kind==='cinema'){
-    this.sign('CINEMA',r.x,r.y+2.1,r.z+r.d/2-.26,9,1.45)
-    this.box('Marquise',r.x,r.y+.13,r.z+r.d/2-.27,9,.3,.65,'#23404A')
-    this.projectors.push(this.sign('CINE DO BAIRRO',r.x,r.y+1.12,r.z+r.d/2-.25,6,.8))
+    this.box('Casa da rádio',r.x,r.y+1.15,r.z+r.d/2+.06,7.4,2.3,.36,'#385968')
+    this.sign('RÁDIO MARÉ',r.x,r.y+2.38,r.z+r.d/2-.19,7.4,1.26)
+    this.sign('CINE DO BAIRRO',r.x,r.y+1.27,r.z+r.d/2-.20,5.3,.7)
+    for(const side of [-1,1]){
+     const x=r.x+3.2*side
+     this.box('Torre da rádio',x,r.y+3.4,r.z+r.d/2,.12,6.8,.12,'#D6AE86')
+     this.box('Travessa',x,r.y+5.3,r.z+r.d/2,1.47,.09,.09,'#D6AE86')
+    }
    }
   }
-  const far=CreateSphere('Sol poente',{diameter:13,segments:12},this.scene)
-  far.parent=this.level;far.position.set(-50,24,maxZ+47);far.material=this.mat('#FFD47E',true);far.isPickable=false
   const previous=this.marker
   this.marker=new TransformNode('Objetivo',this.scene)
   previous.dispose(false,false)
@@ -204,15 +278,94 @@ export class World {
   m.material=material
   return m
  }
- projection(draw:(ctx:CanvasRenderingContext2D)=>void,z:number){
-  const plane=CreatePlane('Fotografia projetada',{width:10.5,height:6.3,sideOrientation:Mesh.DOUBLESIDE},this.scene)
-  plane.parent=this.level;plane.position.set(0,8.95,z);plane.isPickable=false
-  const texture=new DynamicTexture('Álbum',{width:640,height:384},this.scene,true)
-  draw(texture.getContext() as CanvasRenderingContext2D);texture.update()
-  const material=new StandardMaterial('Tela do cinema',this.scene)
-  material.emissiveTexture=texture;material.disableLighting=true
-  plane.material=material
-  plane.onDisposeObservable.add(()=>material.dispose(false,true))
+ ball(name:string,x:number,y:number,z:number,w:number,h:number,d:number,color:string,parent?:TransformNode){
+  const mesh=CreateSphere(name,{diameter:1,segments:6},this.scene)
+  mesh.parent=parent??this.level;mesh.position.set(x,y,z);mesh.scaling.set(w,h,d)
+  mesh.material=this.mat(color);mesh.isPickable=false
+  return mesh
+ }
+ tree(x:number,y:number,z:number){
+  this.box('Tronco',x,y+1.17,z,.25,2.35,.25,'#705348')
+  this.ball('Copa',x,y+2.72,z,2.1,2.5,2.14,'#4F7561')
+  this.ball('Copa',x-.61,y+2.45,z+.34,1.53,1.72,1.65,'#65836A')
+ }
+ sky(maxZ:number){
+  const sky=CreateSphere('Céu do pôr do sol',{diameter:305,segments:24,sideOrientation:Mesh.BACKSIDE},this.scene)
+  sky.parent=this.level;sky.position.set(0,2,maxZ/2);sky.isPickable=false
+  let material=this.materials.get('sky')
+  if(!material){
+   const tex=new DynamicTexture('Céu',{width:512,height:256},this.scene,false)
+   const ctx=tex.getContext() as CanvasRenderingContext2D
+   const gradient=ctx.createLinearGradient(0,51,0,165)
+   gradient.addColorStop(0,'#384F7C');gradient.addColorStop(.52,'#847989')
+   gradient.addColorStop(.76,'#D99583');gradient.addColorStop(1,'#F2B985')
+   ctx.fillStyle=gradient;ctx.fillRect(0,0,512,256)
+   for(let i=0;i<36;i++){
+    const x=(i*143+37)%512,y=102+(i*73)%31
+    ctx.fillStyle=i%3===0?'#FFE2B77F':'#CA868276'
+    ctx.beginPath();ctx.ellipse(x,y,12+i%24,1+i%3,0,0,Math.PI*2);ctx.fill()
+   }
+   tex.update()
+   material=new StandardMaterial('Céu',this.scene)
+   material.emissiveTexture=tex;material.disableLighting=true;material.fogEnabled=false
+   this.materials.set('sky',material)
+  }
+  sky.material=material
+  const far=this.ball('Sol poente',-38,16,maxZ+57,9.8,9.8,9.8,'#FFE39F')
+  far.material=this.mat('#FFD29B',true)
+  for(let i=0;i<12;i++){
+   this.ball('Morro',-88+i*15,-8,maxZ+55+i%3*7,37,15+i%4*3,25,i%2?'#888098':'#777C94')
+  }
+ }
+ roofMaterial(kind:string){
+  const key='superfície:'+kind
+  const cached=this.materials.get(key)
+  if(cached)return cached
+  const tex=new DynamicTexture(key,{width:512,height:512},this.scene,true)
+  const ctx=tex.getContext() as CanvasRenderingContext2D
+  ctx.fillStyle=kind==='tile'?'#A35F4C':kind==='walk'?'#8E7461':'#96796C'
+  ctx.fillRect(0,0,512,512)
+  if(kind==='tile'){
+   for(let r=0;r<24;r++)for(let c=0;c<20;c++){
+    const x=c*27+(r%2===0?-12:0),y=r*23
+    ctx.fillStyle=['#AB6450','#BB7156','#AD6853','#9E5946'][(c*7+r*13)%4]
+    ctx.fillRect(x+1,y+2,25,20)
+    ctx.fillStyle='#D381635F';ctx.fillRect(x+4,y+3,3,17)
+    ctx.fillStyle='#68433C68';ctx.fillRect(x+1,y+19,25,3)
+   }
+  }else{
+   for(let i=0;i<26;i++){
+    ctx.fillStyle=kind==='walk'?(i%2===0?'#A98A68':'#826A55'):'#B79A8766'
+    ctx.fillRect(0,i*20,512,kind==='walk'?17:1)
+   }
+  }
+  for(let i=0;i<350;i++){
+   ctx.fillStyle=i%2?'#452E302A':'#FCDDBB21'
+   ctx.fillRect((137*i+19)%512,(173*i*i+51)%512,1+i%5,1+i%3)
+  }
+  tex.update()
+  const material=new StandardMaterial(key,this.scene)
+  material.diffuseTexture=tex;material.specularColor.set(.03,.03,.03)
+  this.materials.set(key,material)
+  return material
+ }
+ radioMarker(r:Roof,chapter:number,enabled:boolean){
+  const x=r.x+Math.min(2.6,r.w/2-.65)
+  this.box(chapter===2?'Quadro de energia':'Rádio',x,r.y+.34,r.z,.52,.64,.37,'#385968')
+  this.radioLed=this.box('LED do rádio',x,r.y+.44,r.z-.2,.32,.14,.045,enabled?'#89FFD9':'#E7A15F',undefined,true)
+ }
+ activateRadio(){
+  if(this.radioLed)this.radioLed.material=this.mat('#89FFD9',true)
+ }
+ broadcastLights(){
+  const roof=this.level.getChildMeshes().find(mesh=>mesh.name==='RÁDIO MARÉ')
+  if(!roof)return
+  const {x,y,z}=roof.position
+  this.sign('87,5 FM  •  NO AR',x,y+1.65,z-.08,8,1.28)
+  for(const side of [-1,1]){
+   const beacon=this.ball('Luz no ar',x+side*3.2,y+3.8,z+.16,.5,.5,.5,'#A0FFE2')
+   beacon.material=this.mat('#A0FFE2',true)
+  }
  }
  target(r?:Roof){
   this.marker.setEnabled(Boolean(r))
@@ -234,6 +387,9 @@ export class World {
   avatar.root.rotation.y+=delta*Math.min(1,dt*17)
   const run=moving??Math.hypot(p.vx??0,p.vz??0)>.4
   avatar.phase+=dt*(run?15:0)
+  avatar.root.position.y+=p.grounded&&run?Math.abs(Math.sin(avatar.phase))*.07:0
+  const lean=p.grounded?(run?.14:0):.24
+  avatar.root.rotation.x+=(lean-avatar.root.rotation.x)*Math.min(1,dt*12)
   for(const [i,limb] of avatar.limbs.entries()){
    const target=p.grounded?(run?Math.sin(avatar.phase)*.67*(i===0||i===3?1:-1):0):(i%2===0?-.65:.43)
    limb.rotation.x+=(target-limb.rotation.x)*Math.min(1,dt*14)
@@ -246,11 +402,15 @@ export class World {
  follow(p:Pose,yaw:number,pitch:number,dt:number,snap=false){
   const target=new Vector3(p.x,p.y+1.32,p.z)
   const forward=new Vector3(Math.sin(yaw),0,Math.cos(yaw))
-  const length=6.3
+  const cameraWide=this.engine.getRenderWidth()/Math.max(1,this.engine.getRenderHeight())
+  const length=cameraWide<1?7.2:6.3
   const wanted=target.subtract(forward.scale(Math.cos(pitch)*length))
   wanted.y+=Math.sin(pitch)*length
+  wanted.x+=Math.cos(yaw)*.49
+  wanted.z-=Math.sin(yaw)*.49
   const rayDirection=wanted.subtract(target)
-  const ray=new Ray(target,rayDirection.normalize(),length)
+  const rayLength=rayDirection.length()
+  const ray=new Ray(target,rayDirection.normalize(),rayLength)
   const hit=this.scene.pickWithRay(ray,m=>this.blockers.includes(m as Mesh))
   if(hit?.hit)wanted.copyFrom(target.add(ray.direction.scale(Math.max(.75,hit.distance-.35))))
   const amount=snap||hit?.hit?1:1-Math.exp(-dt*15)
