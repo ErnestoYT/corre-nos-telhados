@@ -8,7 +8,7 @@ const app=express()
 const http=createServer(app)
 const io=new Server(http,{maxHttpBufferSize:4096})
 app.get('/saude',(_req,res)=>res.json({ok:true}))
-app.use(express.static(fileURLToPath(new URL('./dist/',import.meta.url))))
+app.use(express.static(fileURLToPath(new URL(process.env.GAME_DIST==='checks'?'./dist-check/':'./dist/',import.meta.url))))
 const rooms=new Map()
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const maxIdle=30*60_000

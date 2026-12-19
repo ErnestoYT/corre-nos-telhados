@@ -49,10 +49,10 @@ export class World {
   this.camera=new UniversalCamera('Câmera',new Vector3(0,5,-10),this.scene)
   this.camera.minZ=.12;this.camera.maxZ=215;this.camera.fov=.92
   const sky=new HemisphericLight('Céu',new Vector3(.25,1,.1),this.scene)
-  sky.intensity=1.15;sky.groundColor=new Color3(.31,.38,.47)
+  sky.intensity=.92;sky.groundColor=new Color3(.31,.38,.47)
   this.sun=new DirectionalLight('Sol',new Vector3(.62,-.68,.39),this.scene)
   this.sun.position.set(-25,35,-25)
-  this.sun.intensity=1.35;this.sun.diffuse=new Color3(1,.81,.61)
+  this.sun.intensity=1.05;this.sun.diffuse=new Color3(1,.81,.61)
   this.sun.autoCalcShadowZBounds=true
   this.shadow=new ShadowGenerator(1024,this.sun)
   this.shadow.usePercentageCloserFiltering=true
@@ -203,6 +203,16 @@ export class World {
   }
   m.material=material
   return m
+ }
+ projection(draw:(ctx:CanvasRenderingContext2D)=>void,z:number){
+  const plane=CreatePlane('Fotografia projetada',{width:10.5,height:6.3,sideOrientation:Mesh.DOUBLESIDE},this.scene)
+  plane.parent=this.level;plane.position.set(0,8.95,z);plane.isPickable=false
+  const texture=new DynamicTexture('Álbum',{width:640,height:384},this.scene,true)
+  draw(texture.getContext() as CanvasRenderingContext2D);texture.update()
+  const material=new StandardMaterial('Tela do cinema',this.scene)
+  material.emissiveTexture=texture;material.disableLighting=true
+  plane.material=material
+  plane.onDisposeObservable.add(()=>material.dispose(false,true))
  }
  target(r?:Roof){
   this.marker.setEnabled(Boolean(r))

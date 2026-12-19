@@ -15,13 +15,13 @@ const app=document.querySelector<HTMLDivElement>('#app')!
 app.innerHTML=`
  <canvas id="world" aria-label="Bairro em 3D"></canvas>
  <div id="shade"></div>
- <header class="brand"><span class="logo">↗</span><strong>Corre nos Telhados</strong></header>
+ <header class="brand"><span class="logo">↑</span><strong>Corre nos Telhados</strong></header>
  <main id="panel"></main>
  <aside id="hud" hidden><div id="task"></div><div id="race-info"><strong id="timer"></strong><span id="counter"></span></div>
  <div class="tools"><button id="again" aria-label="Voltar ao checkpoint" title="Voltar ao checkpoint">↻</button><button id="gear" aria-label="Configurações" title="Configurações">⚙</button></div></aside>
  <div id="fps" hidden></div><div id="countdown" aria-live="polite"></div>
  <div id="touch" hidden><div id="look"></div><div id="stick" aria-label="Analógico virtual"><i></i></div><button id="jump" aria-label="Pular">↑<small>PULAR</small></button></div>
- <div id="dialog" hidden><p></p><button>Avançar <span>↵</span></button></div>
+ <div id="dialog" hidden><canvas id="photo" width="640" height="384" aria-label="Fotografia do álbum" hidden></canvas><p></p><button>Avançar <span>↵</span></button></div>
  <div id="notice" role="status"></div>`
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id)! as T
 const panel=el('panel'),canvas=el<HTMLCanvasElement>('world'),touch=el('touch')
@@ -52,6 +52,8 @@ let quality=1, average=60, measurement=0, slow=0, fast=0, sinceAdjust=0
 let notification=0
 const state=()=>room?.players.find(person=>person.id===socket.id)
 const controls=matchMedia('(pointer: coarse)')
+let usedTouch=false
+addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!usedTouch){usedTouch=true;updateTouch()}},{capture:true})
 const gpu=(()=>{
  try{
   const context=document.createElement('canvas').getContext('webgl')
@@ -74,7 +76,8 @@ world.rebuild(track.roofs)
 world.pose(world.player,p,track.roofs,0)
 world.follow(p,0,.43,1,true)
 world.target(track.roofs[2])
-const elapsed=(ms:number)=>new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false}).format(ms/1000)+' s'
+const clockFormat=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false})
+const elapsed=(ms:number)=>clockFormat.format(ms/1000)+' s'
 const liveNow=()=>Date.now()+clockOffset
 const raceNow=()=>mode==='online'?liveNow():performance.now()
 const onlineMe=()=>mode==='online'?state():undefined
@@ -121,7 +124,7 @@ function home(){
  el('hud').hidden=true;el('countdown').textContent=''
  show(`<section class="home-card"><div class="kicker"><i></i> PARKOUR NO BAIRRO</div>
  <h1>Corre nos<br><em>Telhados</em></h1><p>Das varandas à cabine do cinema, o caminho passa por cima.</p>
- <nav><button class="primary" id="story">${progress.chapter||progress.gate||progress.complete?'Continuar história':'Modo história'} <span>↗</span></button>
+ <nav><button class="primary" id="story">${progress.chapter||progress.gate||progress.complete?'Continuar história':'Modo história'} <span>↑</span></button>
  <button id="online">Corrida online <span>⇄</span></button><button id="train">Treino <span>→</span></button>
  <button id="settings">Configurações <span>⚙</span></button></nav></section>
  <div class="menu-note"><span>WASD / SETAS &nbsp; MOVER</span><span>ESPAÇO &nbsp; PULAR</span></div>`,'home')
@@ -249,7 +252,7 @@ function refresh(){
  el('fps').textContent=Math.round(average)+' FPS · '+label
 }
 function updateTouch(){
- touch.hidden=!active||modal||finished||!!dialog.length||!(prefs.controls==='touch'||(prefs.controls==='auto'&&controls.matches))
+ touch.hidden=!active||modal||finished||!!dialog.length||!(prefs.controls==='touch'||(prefs.controls==='auto'&&(controls.matches||usedTouch)))
 }
 controls.addEventListener('change',updateTouch)
 
@@ -288,9 +291,16 @@ async function loadStory(){
  if(progress.complete){finished=true;gate=track.gates.length;spawn(false);updateTarget();showEnding(ending);return}
  if(progress.gate===0)lines(chapter.opening)
 }
-function lines(next:string[],done?:()=>void){
+function lines(next:string[],done?:()=>void,photo?:number){
  dialog=[...next];dialogDone=done;leavePointer();keys.clear();jump=false
  el('dialog').hidden=false
+ const picture=el<HTMLCanvasElement>('photo')
+ picture.hidden=true
+ if(photo!==undefined)void import('./photos').then(({drawPhoto})=>{
+  if(el('dialog').hidden || dialogDone!==done)return
+  const context=picture.getContext('2d')
+  if(context){drawPhoto(context,photo);picture.hidden=false}
+ })
  el('dialog').querySelector('p')!.textContent=dialog[0]
  updateTouch()
 }
@@ -306,7 +316,7 @@ async function storyGate(){
  const {chapters,ending}=await import('./story')
  if(gate===1){
   progress.gate=1;saveStory()
-  lines(chapters[progress.chapter].found)
+  lines(chapters[progress.chapter].found,undefined,progress.chapter)
  }else if(progress.chapter<2){
   progress.chapter++;progress.gate=0;saveStory()
   await loadStory()
@@ -318,7 +328,7 @@ async function storyGate(){
 function showEnding(ending:string[]){
  finished=true
  updateTouch()
- world.sign('A LUZ VOLTOU',0,9,130.6,11,2.1)
+ void import('./photos').then(({drawPhoto})=>world.projection(ctx=>drawPhoto(ctx,0),130.23))
  lines(ending,()=>{
   active=false;el('hud').hidden=true
   show(wrap('A sessão começou',`<p>O álbum voltou ao bairro. Na parede do cinema, as fotos juntam as duas gerações.</p>
@@ -348,6 +358,7 @@ function results(){
 }
 
 let dragged:number|null=null, stickId:number|null=null
+let lookX=0,lookY=0
 const stick=el('stick'), look=el('look'), jumpButton=el('jump')
 const mouseLook=(dx:number,dy:number)=>{yaw+=dx*.0037;pitch=Math.min(1.0,Math.max(.12,pitch+dy*.0035))}
 function leavePointer(){if(document.pointerLockElement)document.exitPointerLock()}
@@ -368,8 +379,8 @@ function joystick(e:PointerEvent){
 stick.onpointerdown=e=>{if(stickId!==null)return;stickId=e.pointerId;stick.setPointerCapture(e.pointerId);joystick(e)}
 stick.onpointermove=e=>{if(stickId===e.pointerId)joystick(e)}
 stick.onlostpointercapture=e=>{if(stickId===e.pointerId){stickId=null;joyX=joyY=0;stick.style.removeProperty('--x');stick.style.removeProperty('--y')}}
-look.onpointerdown=e=>{if(dragged===null){dragged=e.pointerId;look.setPointerCapture(e.pointerId)}}
-look.onpointermove=e=>{if(dragged===e.pointerId)mouseLook(e.movementX,e.movementY)}
+look.onpointerdown=e=>{if(dragged===null){dragged=e.pointerId;lookX=e.clientX;lookY=e.clientY;look.setPointerCapture(e.pointerId)}}
+look.onpointermove=e=>{if(dragged===e.pointerId){mouseLook(e.clientX-lookX,e.clientY-lookY);lookX=e.clientX;lookY=e.clientY}}
 look.onlostpointercapture=e=>{if(dragged===e.pointerId)dragged=null}
 jumpButton.onpointerdown=e=>{e.preventDefault();jump=true}
 const moveKeys=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyR']
@@ -403,7 +414,7 @@ addEventListener('pointerdown',()=>{try{audio??=new AudioContext();if(audio.stat
 
 let last=performance.now()
 world.engine.runRenderLoop(()=>{
- const now=performance.now(), raw=(now-last)/1000, dt=Math.min(.1,raw);last=now
+ const now=performance.now(), raw=(now-last)/1000, dt=Math.min(.25,raw);last=now
  if(raw>0&&raw<.5)average+=(Math.min(120,1/raw)-average)*Math.min(1,dt*1.2)
  measurement+=dt
  if(measurement>.6){measurement=0;refresh()}
@@ -459,6 +470,9 @@ world.engine.runRenderLoop(()=>{
    const next=slow>3.5?Math.max(0,quality-1):fast>16?Math.min(2,quality+1):quality
    if(next!==quality&&sinceAdjust>8){quality=next;sinceAdjust=slow=fast=0;world.setQuality(quality);refresh()}
   }
+ }
+ if(import.meta.env.VITE_GAME_CHECKS==='1'){
+  app.dataset.check=JSON.stringify({p, gate, active, finished, elapsed:raceNow()-started, fps:average, remote:displayed, roofs:track.roofs, mode, yaw, pitch, quality})
  }
  world.scene.render()
 })

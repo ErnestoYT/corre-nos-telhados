@@ -83,3 +83,8 @@ body.overlay #panel{z-index:2}
  #hud{top:9vh}#dialog{padding:.55rem .7rem}
 }
 @media(pointer:coarse){.menu-note{display:none}}
+#hud{z-index:1}
+#panel{z-index:2}
+#dialog{z-index:3}
+#photo{width:clamp(92px,26vw,210px);height:auto;border-radius:3px}
+@media(max-width:530px) and (orientation:portrait){#dialog{flex-wrap:wrap}#photo{width:120px}#dialog p{flex-basis:55%}}
